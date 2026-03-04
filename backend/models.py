@@ -1,0 +1,189 @@
+from sqlalchemy import (
+    Column, Integer, String, Float, Boolean, DateTime, Text,
+    ForeignKey, Enum, JSON
+)
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+from database import Base
+import enum
+
+
+class PolicyType(str, enum.Enum):
+    TERM_LIFE = "Term Life"
+    HEALTH = "Health"
+    ULIP = "ULIP"
+    ENDOWMENT = "Endowment"
+    VEHICLE = "Vehicle"
+    TRAVEL = "Travel"
+
+
+class AssetCategory(str, enum.Enum):
+    MUTUAL_FUNDS = "Mutual Funds"
+    STOCKS = "Stocks"
+    FD_BONDS = "FD / Bonds"
+    SAVINGS = "Savings Account"
+    GOLD = "Gold"
+    PROPERTY = "Property"
+    EPF_NPS = "EPF / NPS"
+    OTHERS = "Others"
+
+
+class MemberRelation(str, enum.Enum):
+    SELF = "Self"
+    SPOUSE = "Spouse"
+    CHILD = "Child"
+    PARENT = "Parent"
+    SIBLING = "Sibling"
+    OTHER = "Other"
+
+
+# ─── FAMILY ───────────────────────────────────────────────────────────────────
+
+class Family(Base):
+    __tablename__ = "families"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    name        = Column(String(200), nullable=False)
+    created_at  = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at  = Column(DateTime(timezone=True), onupdate=func.now())
+
+    users       = relationship("User", back_populates="family")
+    members     = relationship("FamilyMember", back_populates="family")
+    share_links = relationship("ShareLink", back_populates="family")
+
+
+# ─── USER (Login Account) ─────────────────────────────────────────────────────
+
+class User(Base):
+    __tablename__ = "users"
+
+    id            = Column(Integer, primary_key=True, index=True)
+    family_id     = Column(Integer, ForeignKey("families.id"), nullable=False)
+    email         = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    pan           = Column(String(10), nullable=True)
+    full_name     = Column(String(200), nullable=False)
+    is_admin      = Column(Boolean, default=True)
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+
+    family        = relationship("Family", back_populates="users")
+
+
+# ─── FAMILY MEMBER ────────────────────────────────────────────────────────────
+
+class FamilyMember(Base):
+    __tablename__ = "family_members"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
+    name       = Column(String(200), nullable=False)
+    relation   = Column(String(50), default="Self")
+    pan        = Column(String(10), nullable=True)
+    email      = Column(String(255), nullable=True)
+    initials   = Column(String(4), nullable=False)
+    color      = Column(String(10), default="#2563eb")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    family     = relationship("Family", back_populates="members")
+    mf_folios  = relationship("MFHolding", back_populates="member", cascade="all, delete-orphan")
+    policies   = relationship("InsurancePolicy", back_populates="member", cascade="all, delete-orphan")
+    assets     = relationship("Asset", back_populates="member", cascade="all, delete-orphan")
+    liabilities = relationship("Liability", back_populates="member", cascade="all, delete-orphan")
+
+
+# ─── MF HOLDING ───────────────────────────────────────────────────────────────
+
+class MFHolding(Base):
+    __tablename__ = "mf_holdings"
+
+    id             = Column(Integer, primary_key=True, index=True)
+    member_id      = Column(Integer, ForeignKey("family_members.id"), nullable=False)
+    family_id      = Column(Integer, ForeignKey("families.id"), nullable=False)
+    fund_name      = Column(String(300), nullable=False)
+    category       = Column(String(100), default="")
+    folio_number   = Column(String(50), default="")
+    units          = Column(Float, default=0.0)
+    nav            = Column(Float, default=0.0)
+    invested_value = Column(Float, default=0.0)
+    current_value  = Column(Float, default=0.0)
+    purchase_date  = Column(DateTime(timezone=True), nullable=True)
+    isin           = Column(String(20), nullable=True)
+    created_at     = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at     = Column(DateTime(timezone=True), onupdate=func.now())
+
+    member         = relationship("FamilyMember", back_populates="mf_folios")
+
+
+# ─── INSURANCE POLICY ─────────────────────────────────────────────────────────
+
+class InsurancePolicy(Base):
+    __tablename__ = "insurance_policies"
+
+    id           = Column(Integer, primary_key=True, index=True)
+    member_id    = Column(Integer, ForeignKey("family_members.id"), nullable=False)
+    family_id    = Column(Integer, ForeignKey("families.id"), nullable=False)
+    name         = Column(String(300), nullable=False)
+    policy_type  = Column(String(50), default="Term Life")
+    insurer      = Column(String(200), default="")
+    policy_number = Column(String(100), nullable=True)
+    sum_assured  = Column(Float, default=0.0)
+    annual_premium = Column(Float, default=0.0)
+    premium_due_date = Column(String(20), nullable=True)
+    status       = Column(String(20), default="active")
+    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+
+    member       = relationship("FamilyMember", back_populates="policies")
+
+
+# ─── ASSET ────────────────────────────────────────────────────────────────────
+
+class Asset(Base):
+    __tablename__ = "assets"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    member_id  = Column(Integer, ForeignKey("family_members.id"), nullable=True)
+    family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
+    name       = Column(String(300), nullable=False)
+    category   = Column(String(100), default="Others")
+    value      = Column(Float, default=0.0)
+    is_family_wide = Column(Boolean, default=False)
+    icon       = Column(String(10), default="💰")
+    notes      = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    member     = relationship("FamilyMember", back_populates="assets")
+
+
+# ─── LIABILITY ────────────────────────────────────────────────────────────────
+
+class Liability(Base):
+    __tablename__ = "liabilities"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    member_id  = Column(Integer, ForeignKey("family_members.id"), nullable=False)
+    family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
+    name       = Column(String(300), nullable=False)
+    category   = Column(String(100), default="Others")
+    value      = Column(Float, default=0.0)
+    icon       = Column(String(10), default="💰")
+    notes      = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    member     = relationship("FamilyMember", back_populates="liabilities")
+
+
+# ─── SHARE LINK ───────────────────────────────────────────────────────────────
+
+class ShareLink(Base):
+    __tablename__ = "share_links"
+
+    id            = Column(Integer, primary_key=True, index=True)
+    family_id     = Column(Integer, ForeignKey("families.id"), nullable=False)
+    token         = Column(String(64), unique=True, index=True, nullable=False)
+    permissions   = Column(JSON, default=list)   # list of strings e.g. ["MF Portfolios", "Insurance"]
+    expires_at    = Column(DateTime(timezone=True), nullable=False)
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+
+    family        = relationship("Family", back_populates="share_links")
