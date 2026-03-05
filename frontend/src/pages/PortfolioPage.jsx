@@ -5,29 +5,45 @@ import { fmtLakh } from '../utils/format'
 import Modal from '../components/Modal'
 
 export default function PortfolioPage() {
-  const { showToast }       = useApp()
+  const { showToast } = useApp()
   const [members, setMembers] = useState([])
   const [holdings, setHoldings] = useState([])
   const [filterMid, setFilterMid] = useState('all')
   const [aiLoading, setAiLoading] = useState(false)
-  const [aiText, setAiText]     = useState('')
+  const [aiText, setAiText] = useState('')
   const [dragging, setDragging] = useState(false)
   const [casLoading, setCasLoading] = useState(false)
   const [addModal, setAddModal] = useState(false)
-  const [form, setForm] = useState({ member_id: '', fund_name: '', category: '', folio_number: '', units: '', nav: '', invested_value: '', current_value: '' })
+
+  // CAS password popup
+  const [pwdModal, setPwdModal] = useState(false)
+  const [pdfPassword, setPdfPassword] = useState('')
+  const [pendingFile, setPendingFile] = useState(null)
+  const [pendingMember, setPendingMember] = useState(null)
+
+  // Upload member selector
+  const [uploadMid, setUploadMid] = useState('')
+
+  const [form, setForm] = useState({
+    member_id: '', fund_name: '', category: '', folio_number: '',
+    units: '', nav: '', invested_value: '', current_value: ''
+  })
   const fileRef = useRef()
 
   useEffect(() => {
     membersApi.list().then(r => {
       setMembers(r.data)
-      if (r.data.length) setForm(f => ({ ...f, member_id: String(r.data[0].id) }))
+      if (r.data.length) {
+        setForm(f => ({ ...f, member_id: String(r.data[0].id) }))
+        setUploadMid(String(r.data[0].id))
+      }
     })
     loadHoldings()
   }, [])
 
   function loadHoldings(mid) {
     const id = mid ? parseInt(mid) : null
-    portfolioApi.list(id).then(r => setHoldings(r.data)).catch(() => {})
+    portfolioApi.list(id).then(r => setHoldings(r.data)).catch(() => { })
   }
 
   function handleFilterChange(val) {
@@ -35,45 +51,76 @@ export default function PortfolioPage() {
     loadHoldings(val === 'all' ? null : val)
   }
 
-  async function handleCASFile(file) {
-  if (!file) return
-  const memberId = filterMid === 'all' ? (members[0]?.id) : parseInt(filterMid)
-  if (!memberId) { showToast('Please select a member first.', 'error'); return }
+  // Main CAS upload function
+  async function handleCASFile(file, password = null, memberId = null) {
+    if (!file) return
+    const mid = memberId || (uploadMid ? parseInt(uploadMid) : members[0]?.id)
+    if (!mid) { showToast('Please select a member first.', 'error'); return }
 
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('member_id', memberId)
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('member_id', mid)
+    if (password) fd.append('pdf_password', password)
 
-  setCasLoading(true)
-  setAiText('')
-  try {
-    const { data } = await portfolioApi.uploadCas(fd)
-    showToast(`✓ ${data.message}`, 'success')
-    loadHoldings(filterMid === 'all' ? null : filterMid)
+    setCasLoading(true)
+    setAiText('')
+    try {
+      const { data } = await portfolioApi.uploadCas(fd)
+      setPwdModal(false)
+      setPdfPassword('')
+      setPendingFile(null)
+      setPendingMember(null)
+      showToast(`✓ ${data.message}`, 'success')
+      loadHoldings(filterMid === 'all' ? null : filterMid)
 
-    // Build AI prompt with REAL numbers from the response
-    setAiLoading(true)
-    const fundList  = (data.funds || []).slice(0, 8).join(', ')
-    const invested  = data.total_invested ? `₹${(data.total_invested / 100000).toFixed(1)}L` : 'unknown'
-    const current   = data.total_current  ? `₹${(data.total_current  / 100000).toFixed(1)}L` : 'unknown'
-    const gain      = data.gain           ? `₹${(data.gain           / 100000).toFixed(1)}L` : 'unknown'
+      // AI analysis with real numbers
+      setAiLoading(true)
+      const fundList = (data.funds || []).slice(0, 8).join(', ')
+      const invested = data.total_invested ? `₹${(data.total_invested / 100000).toFixed(1)}L` : 'unknown'
+      const current = data.total_current ? `₹${(data.total_current / 100000).toFixed(1)}L` : 'unknown'
+      const gain = data.gain ? `₹${(data.gain / 100000).toFixed(1)}L` : 'unknown'
 
-    const ai = await aiApi.analyse({
-      prompt:
-        `CAS imported for ${data.member}: ${data.folios_imported} folios. ` +
-        `Invested: ${invested}, Current value: ${current}, Gain/Loss: ${gain}. ` +
-        `Funds in portfolio: ${fundList}. ` +
-        `In 3-4 sentences: confirm what was imported and give 2 specific insights ` +
-        `about this portfolio's category mix, diversification, or overlap.`,
-    })
-    setAiText(ai.data.result)
-  } catch (err) {
-    showToast(err.response?.data?.detail || 'CAS upload failed.', 'error')
-  } finally {
-    setCasLoading(false)
-    setAiLoading(false)
+      try {
+        const ai = await aiApi.analyse({
+          prompt:
+            `CAS imported for ${data.member}: ${data.folios_imported} folios. ` +
+            `Invested: ${invested}, Current value: ${current}, Gain/Loss: ${gain}. ` +
+            `Funds in portfolio: ${fundList}. ` +
+            `In 3-4 sentences: confirm what was imported and give 2 specific insights ` +
+            `about this portfolio's category mix, diversification, or overlap.`,
+        })
+        setAiText(ai.data.result || '')
+      } catch {
+        // AI failure is non-critical
+        setAiText('')
+      }
+    } catch (err) {
+      const detail = err.response?.data?.detail || ''
+      if (detail === 'PDF_PASSWORD_REQUIRED' || detail.includes('PDF_PASSWORD')) {
+        // Store file + member for retry, show password popup
+        setPendingFile(file)
+        setPendingMember(mid)
+        setPwdModal(true)
+      } else {
+        if (typeof detail === 'string') {
+          showToast(detail || 'CAS upload failed.', 'error')
+        } else if (Array.isArray(detail)) {
+          showToast(detail[0]?.msg || 'Validation error.', 'error')
+        } else {
+          showToast('CAS upload failed.', 'error')
+        }
+      }
+    } finally {
+      setCasLoading(false)
+      setAiLoading(false)
+    }
   }
-}
+
+  async function handlePasswordSubmit(e) {
+    e.preventDefault()
+    if (!pdfPassword.trim()) { showToast('Please enter the PDF password.', 'error'); return }
+    await handleCASFile(pendingFile, pdfPassword.trim(), pendingMember)
+  }
 
   async function addHolding(e) {
     e.preventDefault()
@@ -107,28 +154,38 @@ export default function PortfolioPage() {
     <div className="page">
       <div className="grid-2" style={{ marginBottom: 16 }}>
         {/* Upload CAS */}
-        <div
-          className={`upload-zone ${dragging ? 'dragging' : ''}`}
-          onClick={() => fileRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); setDragging(true) }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); handleCASFile(e.dataTransfer.files[0]) }}
-        >
-          {casLoading
-            ? <><div className="uz-icon">⏳</div><div className="uz-title">Analysing CAS…</div></>
-            : <>
+        <div className="card" style={{ margin: 0 }}>
+          <div className="card-hd">
+            <div className="card-title">Upload CAS</div>
+          </div>
+          {/* Member selector for upload */}
+          <div className="form-group" style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: 12 }}>Upload for member</label>
+            <select className="form-select" value={uploadMid}
+              onChange={e => setUploadMid(e.target.value)}>
+              {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </div>
+          <div
+            className={`upload-zone ${dragging ? 'dragging' : ''}`}
+            style={{ margin: 0 }}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); setDragging(true) }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={e => { e.preventDefault(); setDragging(false); handleCASFile(e.dataTransfer.files[0]) }}
+          >
+            {casLoading
+              ? <><div className="uz-icon">⏳</div><div className="uz-title">Analysing CAS…</div></>
+              : <>
                 <div className="uz-icon">📂</div>
                 <div className="uz-title">Upload CAS (PDF/CSV)</div>
-                <div className="uz-sub">Drag & drop or click to browse<br/>CAMS / KFintech / MFCentral formats</div>
+                <div className="uz-sub">Drag & drop or click to browse<br />CAMS / KFintech / MFCentral</div>
               </>
-          }
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf,.csv,.txt"
-            style={{ display: 'none' }}
-            onChange={e => handleCASFile(e.target.files[0])}
-          />
+            }
+            <input ref={fileRef} type="file" accept=".pdf,.csv,.txt"
+              style={{ display: 'none' }}
+              onChange={e => handleCASFile(e.target.files[0])} />
+          </div>
         </div>
 
         {/* Download CAS links */}
@@ -152,7 +209,7 @@ export default function PortfolioPage() {
         </div>
       </div>
 
-      {/* AI Banner */}
+      {/* AI Banner — null-guard on aiText */}
       {(aiLoading || aiText) && (
         <div className="ai-banner">
           <div className="ai-banner-ico">🤖</div>
@@ -161,8 +218,8 @@ export default function PortfolioPage() {
               {aiLoading ? 'AI Agent Analysing CAS…' : 'AI Analysis Complete'}
             </div>
             {aiLoading
-              ? <div className="ai-thinking"><span/><span/><span/></div>
-              : <div className="ai-banner-sub">{aiText.slice(0, 200)}…</div>
+              ? <div className="ai-thinking"><span /><span /><span /></div>
+              : <div className="ai-banner-sub">{(aiText || '').slice(0, 200)}…</div>
             }
           </div>
         </div>
@@ -179,12 +236,8 @@ export default function PortfolioPage() {
             <div className="card-sub">{holdings.length} folios</div>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <select
-              className="form-select"
-              style={{ width: 'auto', padding: '7px 10px', fontSize: 12 }}
-              value={filterMid}
-              onChange={e => handleFilterChange(e.target.value)}
-            >
+            <select className="form-select" style={{ width: 'auto', padding: '7px 10px', fontSize: 12 }}
+              value={filterMid} onChange={e => handleFilterChange(e.target.value)}>
               <option value="all">All Members</option>
               {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
@@ -225,6 +278,37 @@ export default function PortfolioPage() {
           )
         }
       </div>
+
+      {/* PDF Password Popup */}
+      <Modal open={pwdModal} onClose={() => { setPwdModal(false); setPendingFile(null) }} title="🔒 PDF Password Required">
+        <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>
+          This CAS PDF is password-protected. Enter the password to unlock it.
+          <br /><span style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6, display: 'block' }}>
+            💡 Tip: CAMS CAS password is usually your PAN in uppercase (e.g. ABCDE1234F)
+          </span>
+        </p>
+        <form onSubmit={handlePasswordSubmit}>
+          <div className="form-group">
+            <label>PDF Password</label>
+            <div className="input-wrap">
+              <span className="input-icon">🔑</span>
+              <input type="text" placeholder="e.g. ABCDE1234F"
+                value={pdfPassword}
+                autoFocus
+                onChange={e => setPdfPassword(e.target.value)} />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="submit" className="btn btn-blue" style={{ flex: 1 }} disabled={casLoading}>
+              {casLoading ? 'Unlocking…' : '🔓 Unlock & Import'}
+            </button>
+            <button type="button" className="btn btn-ghost" style={{ flex: 1 }}
+              onClick={() => { setPwdModal(false); setPendingFile(null) }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Add Holding Modal */}
       <Modal open={addModal} onClose={() => setAddModal(false)} title="Add MF Holding Manually">

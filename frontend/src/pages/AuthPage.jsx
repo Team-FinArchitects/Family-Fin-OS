@@ -9,39 +9,37 @@ function validate(fields) {
     errors.email = 'Please enter a valid email address.'
   if ('password' in fields && fields.password.length < 8)
     errors.password = 'Password must be at least 8 characters.'
-  if ('pan' in fields && fields.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(fields.pan))
-    errors.pan = 'PAN format: 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)'
   if ('family_name' in fields && !fields.family_name.trim())
     errors.family_name = 'Family name is required.'
   return errors
 }
 
 export default function AuthPage({ mode = 'login' }) {
-  const [tab, setTab]     = useState(mode)
+  const [tab, setTab] = useState(mode)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const { login, showToast } = useApp()
-  const navigate             = useNavigate()
+  const navigate = useNavigate()
 
-  // Login form state
+  // Login form
   const [lEmail, setLEmail] = useState('')
-  const [lPw,    setLPw]    = useState('')
-  const [lPan,   setLPan]   = useState('')
+  const [lPw, setLPw] = useState('')
+  const [showLPw, setShowLPw] = useState(false)
 
-  // Register form state
+  // Register form
   const [rFamily, setRFamily] = useState('')
-  const [rName,   setRName]   = useState('')
-  const [rEmail,  setREmail]  = useState('')
-  const [rPw,     setRPw]     = useState('')
+  const [rName, setRName] = useState('')
+  const [rEmail, setREmail] = useState('')
+  const [rPw, setRPw] = useState('')
+  const [showRPw, setShowRPw] = useState(false)
 
   async function handleLogin(e) {
     e.preventDefault()
-    const pan = lPan.toUpperCase().trim()
-    const errs = validate({ email: lEmail, password: lPw, pan })
+    const errs = validate({ email: lEmail, password: lPw })
     if (Object.keys(errs).length) { setErrors(errs); return }
     setLoading(true)
     try {
-      const { data } = await authApi.login({ email: lEmail, password: lPw, pan })
+      const { data } = await authApi.login({ email: lEmail, password: lPw })
       login(data.user, data.access_token)
       showToast(`Welcome back, ${data.user.full_name}! 👋`, 'success')
       navigate('/')
@@ -110,23 +108,13 @@ export default function AuthPage({ mode = 'login' }) {
                 <label>Password</label>
                 <div className="input-wrap">
                   <span className="input-icon">🔒</span>
-                  <input type="password" placeholder="Minimum 8 characters" value={lPw}
+                  <input type={showLPw ? 'text' : 'password'} placeholder="Minimum 8 characters" value={lPw}
                     className={errors.password ? 'err' : ''}
                     onChange={(e) => { setLPw(e.target.value); clearErr('password') }} />
+                  <span className="input-icon" style={{ cursor: 'pointer', right: 12, left: 'auto', position: 'absolute' }}
+                    onClick={() => setShowLPw(v => !v)}>{showLPw ? '🙈' : '👁️'}</span>
                 </div>
                 {errors.password && <div className="form-err show">{errors.password}</div>}
-              </div>
-
-              <div className="form-group">
-                <label>PAN Number</label>
-                <div className="input-wrap">
-                  <span className="input-icon">🪪</span>
-                  <input type="text" placeholder="ABCDE1234F" maxLength={10} value={lPan}
-                    className={errors.pan ? 'err' : ''}
-                    onChange={(e) => { setLPan(e.target.value.toUpperCase()); clearErr('pan') }} />
-                </div>
-                {errors.pan && <div className="form-err show">{errors.pan}</div>}
-                <div className="form-hint">Example: ABCDE1234F</div>
               </div>
 
               <button type="submit" className="btn-primary" disabled={loading}>
@@ -176,11 +164,17 @@ export default function AuthPage({ mode = 'login' }) {
                 <label>Password</label>
                 <div className="input-wrap">
                   <span className="input-icon">🔒</span>
-                  <input type="password" placeholder="Minimum 8 characters" value={rPw}
+                  <input type={showRPw ? 'text' : 'password'} placeholder="Minimum 8 characters" value={rPw}
                     className={errors.password ? 'err' : ''}
                     onChange={(e) => { setRPw(e.target.value); clearErr('password') }} />
+                  <span className="input-icon" style={{ cursor: 'pointer', right: 12, left: 'auto', position: 'absolute' }}
+                    onClick={() => setShowRPw(v => !v)}>{showRPw ? '🙈' : '👁️'}</span>
                 </div>
                 {errors.password && <div className="form-err show">{errors.password}</div>}
+              </div>
+
+              <div className="form-hint" style={{ marginBottom: 16 }}>
+                💡 You can add your PAN on your Profile page after signing in.
               </div>
 
               <button type="submit" className="btn-primary" disabled={loading}>

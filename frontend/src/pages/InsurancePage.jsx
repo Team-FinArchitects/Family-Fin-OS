@@ -8,25 +8,49 @@ import { fmtLakh, fmtNum } from '../utils/format'
 
 const POLICY_TYPES = ['Term Life', 'Health', 'ULIP', 'Endowment', 'Vehicle', 'Travel']
 
+// Major Indian insurers — searchable
+const LIFE_INSURERS = [
+  'LIC of India', 'HDFC Life', 'ICICI Prudential Life', 'SBI Life', 'Max Life',
+  'Bajaj Allianz Life', 'Tata AIA Life', 'Kotak Life', 'Aditya Birla Sun Life',
+  'PNB MetLife', 'Canara HSBC Life', 'Edelweiss Tokio Life', 'IndiaFirst Life',
+  'Pramerica Life', 'Reliance Nippon Life', 'Bharti AXA Life', 'Future Generali Life',
+]
+const HEALTH_INSURERS = [
+  'Star Health & Allied Insurance', 'HDFC ERGO Health', 'Niva Bupa Health Insurance',
+  'Care Health Insurance', 'Aditya Birla Health Insurance', 'ManipalCigna Health',
+  'ICICI Lombard General', 'Bajaj Allianz General', 'New India Assurance',
+  'United India Insurance', 'Oriental Insurance', 'National Insurance',
+]
+const GENERAL_INSURERS = [
+  'HDFC ERGO', 'Bajaj Allianz General', 'ICICI Lombard', 'Tata AIG', 'Reliance General',
+  'SBI General', 'Oriental Insurance', 'New India Assurance', 'United India Insurance',
+]
+
+function getInsurers(policyType) {
+  if (policyType === 'Health') return HEALTH_INSURERS
+  if (policyType === 'Term Life' || policyType === 'ULIP' || policyType === 'Endowment') return LIFE_INSURERS
+  return GENERAL_INSURERS
+}
+
 const TYPE_META = {
   'Term Life': { icon: '🛡️', bg: '#0a1a2a', tagClass: 'tag-blue' },
-  'Health':    { icon: '🏥', bg: '#0a1a0a', tagClass: 'tag-green' },
-  'ULIP':      { icon: '📊', bg: '#1a0a2a', tagClass: 'tag-purple' },
+  'Health': { icon: '🏥', bg: '#0a1a0a', tagClass: 'tag-green' },
+  'ULIP': { icon: '📊', bg: '#1a0a2a', tagClass: 'tag-purple' },
   'Endowment': { icon: '📋', bg: '#1a1200', tagClass: 'tag-gold' },
-  'Vehicle':   { icon: '🚗', bg: '#0a1020', tagClass: 'tag-teal' },
-  'Travel':    { icon: '✈️', bg: '#1a0a10', tagClass: 'tag-red' },
+  'Vehicle': { icon: '🚗', bg: '#0a1020', tagClass: 'tag-teal' },
+  'Travel': { icon: '✈️', bg: '#1a0a10', tagClass: 'tag-red' },
 }
 
 const BLANK_FORM = { member_id: '', name: '', policy_type: 'Term Life', insurer: '', policy_number: '', sum_assured: '', annual_premium: '', premium_due_date: '' }
 
 export default function InsurancePage() {
   const { selectedMember, showToast } = useApp()
-  const [members, setMembers]   = useState([])
+  const [members, setMembers] = useState([])
   const [policies, setPolicies] = useState([])
-  const [summary, setSummary]   = useState({})
-  const [modal, setModal]       = useState(false)
-  const [form, setForm]         = useState(BLANK_FORM)
-  const [loading, setLoading]   = useState(false)
+  const [summary, setSummary] = useState({})
+  const [modal, setModal] = useState(false)
+  const [form, setForm] = useState(BLANK_FORM)
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     membersApi.list().then(r => {
@@ -41,7 +65,7 @@ export default function InsurancePage() {
 
   function loadPolicies() {
     const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
-    insuranceApi.list(mid).then(r => setPolicies(r.data)).catch(() => {})
+    insuranceApi.list(mid).then(r => setPolicies(r.data)).catch(() => { })
   }
 
   async function handleSubmit(e) {
@@ -79,20 +103,20 @@ export default function InsurancePage() {
     showToast('Policy removed.', 'success')
   }
 
-  const termCover   = summary.term_cover   || 0
+  const termCover = summary.term_cover || 0
   const healthCover = summary.health_cover || 0
-  const totalPrem   = summary.total_premium || 0
-  const policyCount = summary.policy_count  || 0
+  const totalPrem = summary.total_premium || 0
+  const policyCount = summary.policy_count || 0
 
   return (
     <div className="page">
       <MemberTabs members={members} />
 
       <div className="stats-row">
-        <StatCard label="Total Term Cover"   value={fmtLakh(termCover)}   change={`${policyCount} policies`} icon="🛡️" color="var(--accent)" changeClass="neutral" />
-        <StatCard label="Total Health Cover" value={fmtLakh(healthCover)} change="Health floater"            icon="🏥" color="var(--green)"  changeClass="neutral" />
-        <StatCard label="Annual Premium"     value={fmtLakh(totalPrem)}   change="Total outflow/year"        icon="💳" color="var(--gold)"   changeClass="neutral" />
-        <StatCard label="Active Policies"    value={policyCount}          change="Across family"             icon="📋" color="var(--purple)" changeClass="neutral" />
+        <StatCard label="Total Term Cover" value={fmtLakh(termCover)} change={`${policyCount} policies`} icon="🛡️" color="var(--accent)" changeClass="neutral" />
+        <StatCard label="Total Health Cover" value={fmtLakh(healthCover)} change="Health floater" icon="🏥" color="var(--green)" changeClass="neutral" />
+        <StatCard label="Annual Premium" value={fmtLakh(totalPrem)} change="Total outflow/year" icon="💳" color="var(--gold)" changeClass="neutral" />
+        <StatCard label="Active Policies" value={policyCount} change="Across family" icon="📋" color="var(--purple)" changeClass="neutral" />
       </div>
 
       <div className="sec-hd">
@@ -137,9 +161,19 @@ export default function InsurancePage() {
             <label>Insurer</label>
             <div className="input-wrap">
               <span className="input-icon">🏢</span>
-              <input type="text" placeholder="e.g. LIC, HDFC Life, Star Health" value={form.insurer}
-                onChange={e => setForm(f => ({ ...f, insurer: e.target.value }))} />
+              <input
+                type="text"
+                list="insurer-list"
+                placeholder="Search insurer or type custom…"
+                value={form.insurer}
+                onChange={e => setForm(f => ({ ...f, insurer: e.target.value }))}
+              />
             </div>
+            <datalist id="insurer-list">
+              {getInsurers(form.policy_type).map(ins => (
+                <option key={ins} value={ins} />
+              ))}
+            </datalist>
           </div>
           <div className="form-group">
             <label>Sum Assured (₹)</label>

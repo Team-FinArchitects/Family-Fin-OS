@@ -3,13 +3,21 @@ import { createContext, useContext, useState, useCallback, useRef } from 'react'
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
-  const [user, setUser]             = useState(() => {
+  const [user, setUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('user')) } catch { return null }
   })
-  const [fy, setFy]                 = useState('2024-25')
+  const [fy, setFy] = useState(() => {
+    const today = new Date()
+    const month = today.getMonth() // 0-indexed
+    const year = today.getFullYear()
+    if (month < 3) { // Jan-Mar
+      return `${year - 1}-${String(year).slice(-2)}`
+    }
+    return `${year}-${String(year + 1).slice(-2)}`
+  })
   const [selectedMember, setSelectedMember] = useState('all')
-  const [toast, setToast]           = useState({ msg: '', type: 'success', show: false })
-  const toastTimer                  = useRef(null)
+  const [toast, setToast] = useState({ msg: '', type: 'success', show: false })
+  const toastTimer = useRef(null)
 
   const login = useCallback((userData, token) => {
     localStorage.setItem('token', token)

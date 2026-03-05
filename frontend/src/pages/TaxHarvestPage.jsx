@@ -4,12 +4,12 @@ import { useApp } from '../context/AppContext'
 import { fmtLakh } from '../utils/format'
 
 export default function TaxHarvestPage() {
-  const { fy, showToast }     = useApp()
+  const { fy, showToast } = useApp()
   const [members, setMembers] = useState([])
-  const [data, setData]       = useState(null)
+  const [data, setData] = useState(null)
   const [filterMid, setFilterMid] = useState('all')
   const [aiLoading, setAiLoading] = useState(false)
-  const [aiText, setAiText]   = useState('')
+  const [aiText, setAiText] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -51,9 +51,9 @@ export default function TaxHarvestPage() {
     : members_data.filter(m => m.member_id === parseInt(filterMid))
 
   // Family-level LTCG summary
-  const totalLtcg     = members_data.reduce((s, m) => s + (m.ltcg_gain || 0), 0)
+  const totalLtcg = members_data.reduce((s, m) => s + (m.ltcg_gain || 0), 0)
   const totalExemUsed = members_data.reduce((s, m) => s + (m.exemption_used || 0), 0)
-  const totalSaved    = members_data.reduce((s, m) => s + (m.tax_saved_estimate || 0), 0)
+  const totalSaved = members_data.reduce((s, m) => s + (m.tax_saved_estimate || 0), 0)
 
   return (
     <div className="page">
@@ -75,7 +75,7 @@ export default function TaxHarvestPage() {
             <div className="card-title">AI Analysis — FY {fy}</div>
           </div>
           {aiLoading
-            ? <div className="ai-thinking" style={{ padding: 16 }}><span/><span/><span/></div>
+            ? <div className="ai-thinking" style={{ padding: 16 }}><span /><span /><span /></div>
             : <div className="ai-result-box">{aiText}</div>
           }
         </div>
@@ -100,7 +100,7 @@ export default function TaxHarvestPage() {
 
       {/* Per-member harvest cards */}
       {loading
-        ? <div className="empty-state"><div className="spinner"/></div>
+        ? <div className="empty-state"><div className="spinner" /></div>
         : filtered.length === 0
           ? <div className="empty-state"><div className="empty-icon">🌾</div><p>No harvest opportunities. Upload CAS first.</p></div>
           : filtered.map(m => <MemberHarvestCard key={m.member_id} data={m} showToast={showToast} />)
@@ -113,12 +113,12 @@ export default function TaxHarvestPage() {
         </div>
         <div className="stats-row">
           {[
-            { label: 'Total LTCG Gain',    val: fmtLakh(totalLtcg),     ch: 'Across all members', color: 'var(--gold)' },
-            { label: 'Exemption Used',     val: fmtLakh(totalExemUsed), ch: 'of ₹1L per member', color: 'var(--green)' },
-            { label: 'Tax Saved (Est.)',   val: fmtLakh(totalSaved),    ch: 'at 10% LTCG rate',   color: 'var(--accent)' },
+            { label: 'Total LTCG Gain', val: fmtLakh(totalLtcg), ch: 'Across all members', color: 'var(--gold)' },
+            { label: 'Exemption Used', val: fmtLakh(totalExemUsed), ch: 'of ₹1.25L per member', color: 'var(--green)' },
+            { label: 'Tax Saved (Est.)', val: fmtLakh(totalSaved), ch: 'at 10% LTCG rate', color: 'var(--accent)' },
           ].map((c, i) => (
             <div className="stat-card" key={i}>
-              <div className="stat-accent-bar" style={{ background: `linear-gradient(90deg, ${c.color}, ${c.color}99)` }}/>
+              <div className="stat-accent-bar" style={{ background: `linear-gradient(90deg, ${c.color}, ${c.color}99)` }} />
               <div className="sc-label">{c.label}</div>
               <div className="sc-value" style={{ fontSize: 20 }}>{c.val}</div>
               <div className="sc-change neutral">{c.ch}</div>
@@ -131,7 +131,7 @@ export default function TaxHarvestPage() {
 }
 
 function MemberHarvestCard({ data, showToast }) {
-  const exPct = Math.min(Math.round((data.exemption_used / 100000) * 100), 100)
+  const exPct = Math.min(Math.round((data.exemption_used / 125000) * 100), 100)
 
   return (
     <div style={{ marginBottom: 24 }}>
@@ -147,11 +147,11 @@ function MemberHarvestCard({ data, showToast }) {
       {/* Exemption progress */}
       <div className="card" style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>
-          <span>LTCG Exemption Used: {fmtLakh(data.exemption_used || 0)} of ₹1 L</span>
+          <span>LTCG Exemption Used: {fmtLakh(data.exemption_used || 0)} of ₹1.25 L</span>
           <span>{exPct}%</span>
         </div>
         <div className="prog-bar">
-          <div className="prog-fill" style={{ width: `${exPct}%`, background: exPct >= 80 ? 'var(--red-lt)' : 'var(--green-lt)' }}/>
+          <div className="prog-fill" style={{ width: `${exPct}%`, background: exPct >= 80 ? 'var(--red-lt)' : 'var(--green-lt)' }} />
         </div>
         <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
           Remaining exemption: {fmtLakh(data.exemption_remaining || 0)}

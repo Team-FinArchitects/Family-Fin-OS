@@ -151,8 +151,12 @@ export default function NetWorthPage() {
                   </div>
                 </div>
                 <div className="asset-amt">{fmtLakh(a.value)}</div>
-                <button className="asset-edit" onClick={() => openEditAsset(a)}>✏️</button>
-                <button className="asset-edit" onClick={() => removeAsset(a.id)}>🗑</button>
+                {a.id !== 0 && (
+                  <>
+                    <button className="asset-edit" onClick={() => openEditAsset(a)}>✏️</button>
+                    <button className="asset-edit" onClick={() => removeAsset(a.id)}>🗑</button>
+                  </>
+                )}
               </div>
             ))
           }

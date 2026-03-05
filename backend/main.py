@@ -1,6 +1,9 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+import logging
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from database import engine, Base
@@ -22,6 +25,18 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+logger = logging.getLogger("uvicorn.error")
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Log validation errors (422) for easier debugging."""
+    error_details = exc.errors()
+    logger.error(f"Validation error: {error_details}")
+    return JSONResponse(
+        status_code=422,
+        content={"detail": error_details, "message": "Validation Error"},
+    )
 
 # CORS — allow React dev server and production origins
 origins = os.getenv(

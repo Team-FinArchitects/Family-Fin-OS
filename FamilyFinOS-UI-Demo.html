@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FamilyFinOS — Family Financial Operating System (Demo)</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* ══════════════════════════════════════════════════
+           ROOT VARIABLES — FamilyFinOs Design System
+           ══════════════════════════════════════════════════ */
+        :root {
+            --bg:        #06080f;
+            --bg2:       #0c1120;
+            --surface:   #101827;
+            --surface2:  #162032;
+            --surface3:  #1c2a40;
+            --border:    #1e3052;
+            --border2:   #243b5e;
+            --accent:    #2563eb;
+            --accent-lt: #3b82f6;
+            --teal:      #0891b2;
+            --teal-lt:   #06b6d4;
+            --gold:      #d97706;
+            --gold-lt:   #f59e0b;
+            --green:     #059669;
+            --green-lt:  #10b981;
+            --red:       #dc2626;
+            --red-lt:    #ef4444;
+            --purple:    #7c3aed;
+            --purple-lt: #8b5cf6;
+            --text:      #e8f0fe;
+            --text2:     #7a9cc8;
+            --text3:     #3d5a80;
+            --r:         10px;
+            --r-lg:      18px;
+            --shadow:    0 4px 24px rgba(0,0,0,0.5);
+        }
+
+        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            font-family:'Outfit',sans-serif;
+            background:var(--bg);
+            color:var(--text);
+            min-height:100vh;
+            overflow-x:hidden;
+            font-size:14px;
+        }
+
+        h1,h2,h3,h4,h5 { font-family:'Playfair Display',serif; line-height:1.2; }
+        a { color:var(--accent-lt); text-decoration:none; }
+        button { font-family:'Outfit',sans-serif; }
+
+        /* ── APP SHELL ── */
+        .app-shell { display:flex; min-height:100vh; }
+
+        /* ── SIDEBAR ── */
+        .sidebar {
+            width:250px; min-height:100vh;
+            background:var(--surface); border-right:1px solid var(--border);
+            display:flex; flex-direction:column; padding:20px 12px;
+            flex-shrink:0; position:sticky; top:0; height:100vh;
+            overflow-y:auto;
+        }
+        .sb-logo { display:flex; align-items:center; gap:10px; padding:6px 8px 20px; border-bottom:1px solid var(--border); margin-bottom:20px; }
+        .sb-logo-gem { width:34px; height:34px; background:linear-gradient(135deg, var(--accent), var(--teal)); border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:16px; box-shadow:0 0 16px rgba(37,99,235,0.3); flex-shrink:0; color:#fff; }
+        .sb-logo-text { font-family:'Playfair Display',serif; font-size:17px; font-weight:700; background:linear-gradient(135deg, #e8f0fe, var(--teal-lt)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        .nav-grp { margin-bottom:20px; }
+        .nav-grp-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--text3); padding:0 10px; margin-bottom:6px; }
+        .nav-item { display:flex; align-items:center; gap:10px; width:100%; padding:9px 12px; border-radius:8px; border:none; background:transparent; color:var(--text2); font-size:13.5px; font-weight:500; cursor:pointer; text-align:left; transition:all 0.15s; margin-bottom:1px; }
+        .nav-item:hover { background:var(--surface2); color:var(--text); }
+        .nav-item.active { background:rgba(37,99,235,0.18); color:var(--accent-lt); }
+        .nav-item i { font-size:16px; width:20px; text-align:center; flex-shrink:0; }
+
+        /* ── MAIN AREA ── */
+        .main { flex:1; overflow-y:auto; min-height:100vh; background:var(--bg); }
+
+        /* ── TOPBAR ── */
+        .topbar {
+            position:sticky; top:0; z-index:20;
+            background:rgba(6,8,15,0.85); backdrop-filter:blur(14px);
+            border-bottom:1px solid var(--border); padding:12px 28px;
+            display:flex; align-items:center; justify-content:space-between; gap:12px;
+        }
+        .tb-title { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; line-height:1.2; }
+        .tb-sub { font-size:12px; color:var(--text2); margin-top:1px; }
+        .tb-right { display:flex; align-items:center; gap:16px; }
+        .tb-fy { padding:7px 12px; background:var(--surface); border:1px solid var(--border); border-radius:7px; color:var(--text); font-size:12px; outline:none; }
+        .avatar-ring { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, var(--accent), var(--purple)); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; cursor:pointer; border:2px solid var(--border2); color:#fff; }
+
+        /* ── PAGE ── */
+        .page { padding:24px 28px; }
+
+        /* ── MEMBER TABS ── */
+        .member-tabs { display:flex; gap:8px; margin-bottom:22px; }
+        .mtab { display:flex; align-items:center; gap:8px; padding:8px 18px; border-radius:24px; border:1px solid var(--border); background:var(--surface); color:var(--text2); font-size:13px; font-weight:500; cursor:pointer; transition:all 0.2s; }
+        .mtab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+        .mtab-av { width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; background:rgba(255,255,255,0.2); }
+
+        /* ── STAT CARDS ── */
+        .stats-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:22px; }
+        .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:18px 20px; position:relative; overflow:hidden; }
+        .stat-accent-bar { position:absolute; top:0; left:0; right:0; height:3px; }
+        .sc-label { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:10px; }
+        .sc-value { font-family:'Playfair Display',serif; font-size:24px; font-weight:700; line-height:1; }
+        .sc-change { font-size:12px; margin-top:6px; }
+        .sc-change.up { color:var(--green-lt); }
+        .sc-icon { position:absolute; top:14px; right:14px; font-size:24px; opacity:0.15; }
+
+        /* ── CARDS ── */
+        .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:20px; margin-bottom:16px; }
+        .card-hd { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+        .card-title { font-family:'Playfair Display',serif; font-size:16px; font-weight:600; }
+        .card-sub { font-size:12px; color:var(--text2); }
+        .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+
+        /* ── DONUT CHARTS ── */
+        .donut-section { display:flex; gap:24px; align-items:center; }
+        .donut-wrap { position:relative; width:140px; height:140px; }
+        .donut-wrap svg { width:100%; height:100%; transform:rotate(-90deg); }
+        .donut-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+        .donut-center .d-val { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; }
+        .donut-center .d-lbl { font-size:10px; color:var(--text2); }
+        .legend { flex:1; }
+        .legend-item { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+        .legend-dot { width:10px; height:10px; border-radius:50%; }
+        .legend-name { flex:1; font-size:13px; color:var(--text2); }
+        .legend-pct { font-size:13px; font-weight:600; }
+
+        /* ── TABLE ── */
+        .tbl-wrap { overflow-x:auto; }
+        table { width:100%; border-collapse:collapse; text-align:left; }
+        thead th { font-size:11px; font-weight:600; text-transform:uppercase; color:var(--text3); padding:10px 14px; border-bottom:1px solid var(--border); }
+        tbody td { padding:12px 14px; font-size:13px; border-bottom:1px solid rgba(30,48,82,0.4); }
+        .tag { display:inline-flex; align-items:center; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+        .tag-blue { background:rgba(37,99,235,0.15); color:var(--accent-lt); }
+        .tag-green { background:rgba(5,150,105,0.15); color:var(--green-lt); }
+
+        /* ── ALERTS ── */
+        .alert-item { display:flex; gap:12px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:8px; }
+        .alert-ico { font-size:20px; }
+        .alert-body .a-title { font-size:13px; font-weight:500; }
+        .alert-body .a-sub { font-size:12px; color:var(--text2); }
+
+        .btn { padding:7px 14px; border-radius:8px; font-weight:500; border:none; cursor:pointer; font-size:12px; }
+        .btn-ghost { background:transparent; color:var(--text2); border:1px solid var(--border); }
+        .btn-blue { background:var(--accent); color:#fff; }
+
+        @media (max-width: 900px) { .grid-2 { grid-template-columns:1fr; } .sidebar { width:70px; } .sb-logo-text, .nav-grp-label, .nav-item span { display:none; } }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sb-logo">
+                <div class="sb-logo-gem">F</div>
+                <div class="sb-logo-text">FamilyFinOS</div>
+            </div>
+            
+            <div class="nav-grp">
+                <div class="nav-grp-label">Main</div>
+                <button class="nav-item active"><i data-lucide="layout-dashboard"></i> <span>Dashboard</span></button>
+                <button class="nav-item"><i data-lucide="line-chart"></i> <span>Portfolio</span></button>
+                <button class="nav-item"><i data-lucide="scissors"></i> <span>Tax Harvesting</span></button>
+            </div>
+
+            <div class="nav-grp">
+                <div class="nav-grp-label">Assets</div>
+                <button class="nav-item"><i data-lucide="shield-check"></i> <span>Insurance</span></button>
+                <button class="nav-item"><i data-lucide="wallet"></i> <span>Net Worth</span></button>
+            </div>
+
+            <div class="nav-grp">
+                <div class="nav-grp-label">Account</div>
+                <button class="nav-item"><i data-lucide="users"></i> <span>Members</span></button>
+                <button class="nav-item"><i data-lucide="user"></i> <span>Profile</span></button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Topbar -->
+            <header class="topbar">
+                <div class="tb-left">
+                    <h1 class="tb-title">Family Dashboard</h1>
+                    <p class="tb-sub">Holistic wealth overview</p>
+                </div>
+                <div class="tb-right">
+                    <select class="tb-fy">
+                        <option>FY 2024-25</option>
+                        <option>FY 2023-24</option>
+                    </select>
+                    <div class="avatar-ring">NG</div>
+                </div>
+            </header>
+
+            <div class="page">
+                <!-- Member Tabs -->
+                <div class="member-tabs">
+                    <div class="mtab active"><span>All Members</span></div>
+                    <div class="mtab"><div class="mtab-av" style="background:#2563eb">N</div> <span>Neha</span></div>
+                    <div class="mtab"><div class="mtab-av" style="background:#0891b2">G</div> <span>Gunvant</span></div>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-accent-bar" style="background:var(--accent)"></div>
+                        <div class="sc-label">Net Worth</div>
+                        <div class="sc-value">₹1.42 Cr</div>
+                        <div class="sc-change up">Assets − Liabilities</div>
+                        <div class="sc-icon">💰</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-accent-bar" style="background:var(--teal)"></div>
+                        <div class="sc-label">MF Holdings</div>
+                        <div class="sc-value">₹84.2 L</div>
+                        <div class="sc-change up">▲ ₹12.4 L gain</div>
+                        <div class="sc-icon">📈</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-accent-bar" style="background:var(--gold)"></div>
+                        <div class="sc-label">Total Folios</div>
+                        <div class="sc-value">24</div>
+                        <div class="sc-change">Mutual fund folios</div>
+                        <div class="sc-icon">📂</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-accent-bar" style="background:var(--green)"></div>
+                        <div class="sc-label">Term Cover</div>
+                        <div class="sc-value">₹2.50 Cr</div>
+                        <div class="sc-change">4 policies active</div>
+                        <div class="sc-icon">🛡️</div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <!-- Allocation -->
+                    <div class="card">
+                        <div class="card-hd">
+                            <div>
+                                <div class="card-title">Asset Allocation</div>
+                                <div class="card-sub">Family portfolio</div>
+                            </div>
+                            <button class="btn btn-ghost">Full View →</button>
+                        </div>
+                        <div class="donut-section">
+                            <div class="donut-wrap">
+                                <svg viewBox="0 0 100 100">
+                                    <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--border)" stroke-width="12"></circle>
+                                    <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--accent)" stroke-width="12" stroke-dasharray="150.7 251.2" stroke-dashoffset="0"></circle>
+                                    <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--teal)" stroke-width="12" stroke-dasharray="75.3 251.2" stroke-dashoffset="-150.7"></circle>
+                                    <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--gold)" stroke-width="12" stroke-dasharray="25.1 251.2" stroke-dashoffset="-226.0"></circle>
+                                </svg>
+                                <div class="donut-center">
+                                    <div class="d-val">₹1.42C</div>
+                                    <div class="d-lbl">Total</div>
+                                </div>
+                            </div>
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:var(--accent)"></div>
+                                    <div class="legend-name">Mutual Funds</div>
+                                    <div class="legend-pct">60%</div>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:var(--teal)"></div>
+                                    <div class="legend-name">Real Estate</div>
+                                    <div class="legend-pct">30%</div>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:var(--gold)"></div>
+                                    <div class="legend-name">Gold & FDs</div>
+                                    <div class="legend-pct">10%</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alerts -->
+                    <div class="card">
+                        <div class="card-hd">
+                            <div>
+                                <div class="card-title">Smart Alerts</div>
+                                <div class="card-sub">Action items</div>
+                            </div>
+                            <span class="tag tag-blue" style="background:rgba(220,38,38,0.15); color:var(--red-lt)">2 pending</span>
+                        </div>
+                        <div class="alert-list">
+                            <div class="alert-item" style="border-color:rgba(217,119,6,0.3)">
+                                <div class="alert-ico">⏳</div>
+                                <div class="alert-body">
+                                    <div class="a-title">Premium Due in 4 days</div>
+                                    <div class="a-sub">HDFC Life Term Plan — ₹42,000</div>
+                                </div>
+                            </div>
+                            <div class="alert-item" style="border-color:rgba(37,99,235,0.3)">
+                                <div class="alert-ico">💡</div>
+                                <div class="alert-body">
+                                    <div class="a-title">Tax Harvest Opportunity</div>
+                                    <div class="a-sub">₹32k LTCG can be harvested for Neha</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Holdings Table -->
+                <div class="card">
+                    <div class="card-hd">
+                        <div>
+                            <h3 class="card-title">Top MF Holdings</h3>
+                            <div class="card-sub">All members · 24 folios</div>
+                        </div>
+                        <div style="display:flex; gap: 8px;">
+                            <button class="btn btn-ghost">Upload CAS</button>
+                            <button class="btn btn-blue">Full Portfolio →</button>
+                        </div>
+                    </div>
+                    <div class="tbl-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Fund Name</th>
+                                    <th>Member</th>
+                                    <th>Folio</th>
+                                    <th>Current</th>
+                                    <th>Gain/Loss</th>
+                                    <th>XIRR</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <div style="font-weight: 500;">Parag Parikh Flexi Cap Fund</div>
+                                        <div style="font-size: 11px; color: var(--text3);">Equity: Flexi Cap</div>
+                                    </td>
+                                    <td><span style="color:#2563eb">Neha</span></td>
+                                    <td><span class="tag tag-blue">P123456</span></td>
+                                    <td style="font-weight: 600;">₹12.45 L</td>
+                                    <td><span class="tag tag-green">▲ ₹3.2 L</span></td>
+                                    <td><span class="tag tag-green">14.2%</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div style="font-weight: 500;">HDFC Small Cap Fund</div>
+                                        <div style="font-size: 11px; color: var(--text3);">Equity: Small Cap</div>
+                                    </td>
+                                    <td><span style="color:#0891b2">Gunvant</span></td>
+                                    <td><span class="tag tag-blue">H987654</span></td>
+                                    <td style="font-weight: 600;">₹8.20 L</td>
+                                    <td><span class="tag tag-green">▲ ₹1.8 L</span></td>
+                                    <td><span class="tag tag-green">18.5%</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div style="font-weight: 500;">Quant Active Fund</div>
+                                        <div style="font-size: 11px; color: var(--text3);">Equity: Multi Cap</div>
+                                    </td>
+                                    <td><span style="color:#2563eb">Neha</span></td>
+                                    <td><span class="tag tag-blue">Q778899</span></td>
+                                    <td style="font-weight: 600;">₹5.60 L</td>
+                                    <td><span class="tag tag-green">▲ ₹0.9 L</span></td>
+                                    <td><span class="tag tag-green">12.1%</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>

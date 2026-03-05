@@ -103,6 +103,7 @@ def delete_holding(
 async def upload_cas(
     file: UploadFile = File(...),
     member_id: int = Form(...),
+    pdf_password: Optional[str] = Form(None),
     current_user: models.User = Depends(auth_utils.get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -126,7 +127,7 @@ async def upload_cas(
     parsed_folios = []
 
     if filename.endswith(".pdf"):
-        parsed_folios = _parse_cas_pdf(content)
+        parsed_folios = _parse_cas_pdf(content, pdf_password)
     elif filename.endswith((".csv", ".txt")):
         parsed_folios = _parse_cas_csv(content.decode("utf-8", errors="ignore"))
     else:
@@ -139,8 +140,10 @@ async def upload_cas(
         raise HTTPException(
             status_code=422,
             detail=(
-                "No holdings could be parsed. Ensure this is a valid CAMS or KFintech "
-                "CAS PDF. Also confirm pdfplumber is installed: pip install pdfplumber"
+                "No holdings could be parsed from this PDF. "
+                "Supported formats: CAMS CAS, KFintech CAS, MFCentral CAS. "
+                "Make sure the PDF is not password-protected and contains fund holdings. "
+                "If the file is encrypted, decrypt it first using your PAN as password."
             )
         )
 
@@ -196,7 +199,7 @@ async def upload_cas(
 # BUG 4 (frontend): AI prompt only passed file.name — AI had zero real data.
 # =============================================================================
 
-def _parse_cas_pdf(content: bytes) -> list:
+def _parse_cas_pdf(content: bytes, pdf_password: Optional[str] = None) -> list:
     try:
         import pdfplumber
     except ImportError:
@@ -205,6 +208,26 @@ def _parse_cas_pdf(content: bytes) -> list:
             detail="pdfplumber not installed. Run: pip install pdfplumber"
         )
     try:
+        # ── Try pikepdf to check / unlock encrypted PDF ──────────────────────
+        try:
+            import pikepdf
+            pdf_obj = pikepdf.open(io.BytesIO(content), password=pdf_password or "")
+            # Re-serialise the unlocked PDF to bytes so pdfplumber can read it
+            unlocked_buf = io.BytesIO()
+            pdf_obj.save(unlocked_buf)
+            unlocked_buf.seek(0)
+            content = unlocked_buf.read()
+        except Exception as pikepdf_exc:
+            err_msg = str(pikepdf_exc).lower()
+            if "password" in err_msg or "encrypted" in err_msg or "pikepdf.models" in err_msg.lower():
+                # PDF is encrypted — signal frontend to ask for password
+                raise HTTPException(
+                    status_code=400,
+                    detail="PDF_PASSWORD_REQUIRED"
+                )
+            # Otherwise pikepdf failed for another reason — continue without unlock
+
+        # ── Extract text with pdfplumber ─────────────────────────────────────
         with pdfplumber.open(io.BytesIO(content)) as pdf:
             full_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
         return _extract_folios_from_cas_text(full_text)
@@ -240,117 +263,93 @@ def _parse_cas_csv(text: str) -> list:
 
 def _extract_folios_from_cas_text(text: str) -> list:
     """
-    Parse CAS text extracted from a real CAMS/KFintech PDF.
-
-    Actual PDF structure per folio (verified line by line):
-
-        128MCGPG-Axis Mid Cap Fund - Regular Growth - ISIN: INF846K01859(Advisor: ARN-0155)
-        Folio No: 910124179344 / 0
-        SWAPNIL SATISH SHINDE
-          Nominee 1: SATISH MANOHAR SHINDE  ...
-          Opening Unit Balance: 0.000
-        23-Jun-2022  Purchase  4,999.75  84.828  58.94  84.828
-        ...more transaction rows...
-        Closing Unit Balance: 587.741    Total Cost Value: 60,650.67
-        NAV on 18-Feb-2026: INR 114.19   Market Value on 18-Feb-2026: INR 67,114.14
-        Entry Load - NIL  Exit Load: ...
+    Robust CAS parser for CAMS / KFintech / MFCentral PDFs.
+    Uses scheme-aware commit logic to handle multi-line data points.
     """
-
-    # --- Pattern 1: Scheme header -------------------------------------------
-    # Matches "128MCGPG-Axis Mid Cap Fund - Regular Growth - ISIN: INF846K01859"
-    # group(1) = fund name text, group(2) = ISIN
-    scheme_pat = re.compile(
-        r"^[A-Z0-9]{4,12}-(.+?)\s*-\s*ISIN:\s*(INF[A-Z0-9]+)",
-        re.MULTILINE
-    )
-
-    # --- Pattern 2: Folio number --------------------------------------------
-    # Matches "Folio No: 910124179344 / 0"  or  "Folio No: 12132677"
-    folio_pat = re.compile(
-        r"Folio\s*No[.:\s]+(\d{5,20})",
-        re.IGNORECASE
-    )
-
-    # --- Pattern 3: Closing balance line (single line in real CAS) ----------
-    # "Closing Unit Balance: 587.741   Total Cost Value: 60,650.67"
-    closing_pat = re.compile(
-        r"Closing Unit Balance:\s*([\d,]+\.[\d]+)\s+Total Cost Value:\s*([\d,]+\.[\d]+)",
-        re.IGNORECASE
-    )
-
-    # --- Pattern 4: NAV + Market Value (single line in real CAS) ------------
-    # "NAV on 18-Feb-2026: INR 114.19  Market Value on 18-Feb-2026: INR 67,114.14"
-    # KEY FIX: "INR" not "Rs." — the old pattern NEVER matched
-    nav_mv_pat = re.compile(
-        r"NAV on [^:]+:\s*INR\s*([\d,]+\.[\d]+)\s+Market Value on [^:]+:\s*INR\s*([\d,]+\.[\d]+)",
-        re.IGNORECASE
-    )
-
+    # Pattern 1: Scheme and ISIN
+    isin_pat = re.compile(r"ISIN:\s*([A-Z]{2}[A-Z0-9]{10})", re.I)
+    
+    # Pattern 2: Folio number
+    folio_pat = re.compile(r"(?:Folio\s*No|Folio)[:\s]+([0-9/ ]+)", re.I)
+    
+    # Pattern 3 & 4: Units and Cost (Handles both decimal and integer, optional currency)
+    units_pat = re.compile(r"Closing\s+Unit\s+Balance[:\s]+([\d,]+(?:\.\d+)?)", re.I)
+    cost_pat  = re.compile(r"(?:Total\s+Cost\s+Value|Cost\s+Value|Purchase\s+Cost|Cost|Amount)[:\s]+(?:(?:INR|Rs\.?)\s*)?([\d,]+(?:\.\d+)?)", re.I)
+    
+    # Pattern 5 & 6: NAV and Market Value
+    nav_pat = re.compile(r"NAV\s*(?:on\s+[^:]+)?[:\s]+(?:(?:INR|Rs\.?)\s*)?([\d,]+(?:\.\d+)?)", re.I)
+    mv_pat  = re.compile(r"(?:Market\s+Value|Current\s+Value|Valuation)[:\s]+(?:(?:INR|Rs\.?)\s*)?([\d,]+(?:\.\d+)?)", re.I)
+    
     folios = []
     lines = text.split("\n")
-    n = len(lines)
+    
+    curr = {
+        "fund_name": None, "isin": None, "folio_number": None,
+        "units": 0.0, "nav": 0.0, "invested_value": 0.0, "current_value": 0.0
+    }
 
-    current_fund  = None
-    current_isin  = None
-    current_folio = None
-
-    i = 0
-    while i < n:
-        line = lines[i].strip()
-
-        # Detect scheme header → capture fund name + ISIN
-        sm = scheme_pat.search(line)
-        if sm:
-            raw_name = sm.group(1).strip()
-            raw_name = re.sub(r"\s*\(formerly[^)]+\)", "", raw_name).strip()
-            current_fund = raw_name
-            current_isin = sm.group(2).strip()
-            i += 1
-            continue
-
-        # Detect folio number
-        fm = folio_pat.search(line)
-        if fm:
-            current_folio = fm.group(1).strip()
-            i += 1
-            continue
-
-        # Detect closing balance → end of this fund's block
-        cm = closing_pat.search(line)
-        if cm and current_fund:
-            closing_units = _safe_float(cm.group(1))
-            cost_value    = _safe_float(cm.group(2))
-
-            # Look ahead up to 3 lines for NAV + Market Value
-            nav          = 0.0
-            market_value = 0.0
-            for j in range(i + 1, min(i + 4, n)):
-                nv = nav_mv_pat.search(lines[j])
-                if nv:
-                    nav          = _safe_float(nv.group(1))
-                    market_value = _safe_float(nv.group(2))
-                    break
-
+    def commit_current():
+        if curr["fund_name"] and curr["units"] > 0:
+            # Logic check: calculate current value if only units/nav exist
+            if curr["current_value"] == 0 and curr["nav"] > 0:
+                curr["current_value"] = round(curr["units"] * curr["nav"], 2)
+            
             folios.append({
-                "fund_name":      current_fund,
-                "isin":           current_isin,
-                "folio_number":   current_folio or "",
-                "units":          closing_units,
-                "nav":            nav,
-                "invested_value": cost_value,
-                "current_value":  market_value,
-                "category":       _infer_category(current_fund or ""),
+                "fund_name": curr["fund_name"],
+                "isin": curr["isin"],
+                "folio_number": curr["folio_number"] or "",
+                "units": curr["units"],
+                "nav": curr["nav"],
+                "invested_value": curr["invested_value"],
+                "current_value": curr["current_value"],
+                "category": _infer_category(curr["fund_name"]),
             })
+            # Partial reset: Keep identifiers
+            curr["units"] = 0.0
+            curr["nav"] = 0.0
+            curr["invested_value"] = 0.0
+            curr["current_value"] = 0.0
 
-            # Reset for next scheme block.
-            # Keep current_folio — one folio number can hold multiple schemes.
-            current_fund = None
-            current_isin = None
-            i += 1
-            continue
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line: continue
 
-        i += 1
+        # New Scheme Detection
+        im = isin_pat.search(line)
+        if im:
+            if curr["fund_name"] and curr["units"] > 0:
+                commit_current()
+            name_part = re.split(r"ISIN:", line, flags=re.I)[0].strip()
+            name_part = re.sub(r"^[A-Z0-9]{3,15}-", "", name_part).strip()
+            name_part = re.sub(r"\s*-\s*$", "", name_part).strip()
+            if len(name_part) > 10:
+                curr["fund_name"] = name_part
+            curr["isin"] = im.group(1).strip()
 
+        fm = folio_pat.search(line)
+        if fm: curr["folio_number"] = fm.group(1).strip()
+
+        um = units_pat.search(line)
+        if um: curr["units"] = _safe_float(um.group(1))
+
+        cm = cost_pat.search(line)
+        if cm: curr["invested_value"] = _safe_float(cm.group(1))
+
+        nm = nav_pat.search(line)
+        if nm: curr["nav"] = _safe_float(nm.group(1))
+
+        mm = mv_pat.search(line)
+        if mm: curr["current_value"] = _safe_float(mm.group(1))
+
+        # Only commit if we have all key numbers OR if we suspect the block ended
+        # (Suspecting block end if we have current_value > 0 and next lines don't look like cost/nav)
+        if curr["fund_name"] and curr["units"] > 0 and curr["current_value"] > 0:
+             if curr["invested_value"] > 0 or curr["nav"] > 0:
+                 # We have most data, but maybe the next line has one extra?
+                 # Actually, usually ISIN/Scheme is the best separator.
+                 pass 
+
+    commit_current()
     return folios
 
 

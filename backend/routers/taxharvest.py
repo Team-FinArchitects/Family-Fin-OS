@@ -9,17 +9,26 @@ import anthropic
 router = APIRouter()
 
 
+def get_current_fy() -> str:
+    """Returns the current Indian Financial Year (e.g., '2024-25')."""
+    from datetime import date
+    today = date.today()
+    if today.month < 4:
+        return f"{today.year - 1}-{str(today.year)[2:]}"
+    return f"{today.year}-{str(today.year + 1)[2:]}"
+
+
 @router.get("/recommendations")
 def get_harvest_recommendations(
     member_id: Optional[int] = None,
-    fy: str = "2024-25",
+    fy: str = Depends(get_current_fy),
     current_user: models.User = Depends(auth_utils.get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     Calculate tax harvesting opportunities for each member.
     Returns per-member LTCG/STCG gain data and recommended harvest actions.
-    LTCG exemption: ₹1,00,000 per individual per FY.
+    LTCG exemption: ₹1,25,000 per individual per FY.
     """
     q = db.query(models.MFHolding).filter(
         models.MFHolding.family_id == current_user.family_id
@@ -43,7 +52,7 @@ def get_harvest_recommendations(
                 "ltcg_gain": 0.0,
                 "stcg_gain": 0.0,
                 "exemption_used": 0.0,
-                "exemption_remaining": 100000.0,
+                "exemption_remaining": 125000.0,
                 "recommended_harvest": [],
             }
         gain = h.current_value - h.invested_value
@@ -67,17 +76,17 @@ def get_harvest_recommendations(
             "gain": round(gain, 2),
             "gain_pct": round(gain_pct, 2),
             "gain_type": gain_type,
-            "estimated_tax": round(max(gain - 100000, 0) * ltcg_tax_rate, 2) if gain_type == "LTCG" else round(gain * stcg_tax_rate, 2),
+            "estimated_tax": round(max(gain - 125000, 0) * ltcg_tax_rate, 2) if gain_type == "LTCG" else round(gain * stcg_tax_rate, 2),
         })
 
     # Compute per-member exemption usage and harvest recommendations
     results = []
     for mid, data in member_data.items():
         ltcg = data["ltcg_gain"]
-        remaining = max(100000.0 - ltcg, 0)
-        data["exemption_used"]      = min(ltcg, 100000.0)
+        remaining = max(125000.0 - ltcg, 0)
+        data["exemption_used"]      = min(ltcg, 125000.0)
         data["exemption_remaining"] = remaining
-        data["tax_saved_estimate"]  = round(min(ltcg, 100000.0) * 0.10, 2)
+        data["tax_saved_estimate"]  = round(min(ltcg, 125000.0) * 0.10, 2)
 
         # Recommend harvest: funds with gain that fit within remaining exemption
         for h in sorted(data["holdings"], key=lambda x: x["gain"], reverse=True):
@@ -95,7 +104,7 @@ def get_harvest_recommendations(
 
     return {
         "fy": fy,
-        "ltcg_exemption_limit": 100000,
+        "ltcg_exemption_limit": 125000,
         "members": results,
     }
 
@@ -103,7 +112,7 @@ def get_harvest_recommendations(
 @router.post("/ai-analysis")
 async def ai_tax_analysis(
     member_id: Optional[int] = None,
-    fy: str = "2024-25",
+    fy: str = Depends(get_current_fy),
     current_user: models.User = Depends(auth_utils.get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -143,14 +152,14 @@ Family Portfolio:
 {portfolio_text}
 
 LTCG Rules:
-- LTCG on equity MF (held > 1 year): 10% above ₹1,00,000 exemption per person per FY
+- LTCG on equity MF (held > 1 year): 10% above ₹1,25,000 exemption per person per FY
 - STCG on equity MF (held < 1 year): 15%
-- Each family member has their own ₹1,00,000 LTCG exemption
+- Each family member has their own ₹1,25,000 LTCG exemption
 
 Provide SEPARATE tax harvesting recommendations for each member (do NOT combine).
 For each member:
 1. Estimate total LTCG gains
-2. How much of the ₹1L exemption they have used/remaining
+2. How much of the ₹1.25L exemption they have used/remaining
 3. Which specific funds to redeem and reinvest to harvest gains tax-free
 4. Estimated tax saved
 5. Any STCG losses to set off

@@ -59,7 +59,30 @@ def list_assets(
         q = q.filter(
             (models.Asset.member_id == member_id) | (models.Asset.is_family_wide == True)
         )
-    return [_asset_to_out(a) for a in q.all()]
+    assets = q.all()
+    
+    # Add Mutual Fund Holdings as a virtual asset
+    hq = db.query(models.MFHolding).filter(models.MFHolding.family_id == current_user.family_id)
+    if member_id:
+        hq = hq.filter(models.MFHolding.member_id == member_id)
+    mf_holdings = hq.all()
+    
+    mf_total = sum(h.current_value for h in mf_holdings)
+    
+    out = [_asset_to_out(a) for a in assets]
+    if mf_total > 0:
+        out.append(schemas.AssetOut(
+            id=0,
+            member_id=member_id,
+            member_name=db.query(models.FamilyMember.name).filter(models.FamilyMember.id == member_id).scalar() if member_id else "All Members",
+            name="Mutual Fund Holdings",
+            category="Mutual Funds",
+            value=mf_total,
+            is_family_wide=not member_id,
+            icon=ICON_MAP.get("Mutual Funds", "📈")
+        ))
+    
+    return out
 
 
 @router.post("/assets", response_model=schemas.AssetOut, status_code=201)
@@ -224,7 +247,14 @@ def net_worth_summary(
     assets      = aq.all()
     liabilities = lq.all()
 
-    total_a = sum(a.value for a in assets)
+    # Aggregate Mutual Funds
+    hq = db.query(models.MFHolding).filter(models.MFHolding.family_id == current_user.family_id)
+    if member_id:
+        hq = hq.filter(models.MFHolding.member_id == member_id)
+    mf_holdings = hq.all()
+    mf_total = sum(h.current_value for h in mf_holdings)
+
+    total_a = sum(a.value for a in assets) + mf_total
     total_l = sum(l.value for l in liabilities)
     net_worth = total_a - total_l
 
@@ -232,6 +262,10 @@ def net_worth_summary(
     cat_map = {}
     for a in assets:
         cat_map[a.category] = cat_map.get(a.category, 0) + a.value
+    
+    if mf_total > 0:
+        cat_map["Mutual Funds"] = cat_map.get("Mutual Funds", 0) + mf_total
+
     total = sum(cat_map.values()) or 1
     allocation = [
         {
@@ -243,11 +277,24 @@ def net_worth_summary(
         for cat, val in cat_map.items()
     ]
 
+    asset_out = [_asset_to_out(a) for a in assets]
+    if mf_total > 0:
+        asset_out.append(schemas.AssetOut(
+            id=0,
+            member_id=member_id,
+            member_name=db.query(models.FamilyMember.name).filter(models.FamilyMember.id == member_id).scalar() if member_id else "All Members",
+            name="Mutual Fund Holdings",
+            category="Mutual Funds",
+            value=mf_total,
+            is_family_wide=not member_id,
+            icon=ICON_MAP.get("Mutual Funds", "📈")
+        ))
+
     return {
         "total_assets": total_a,
         "total_liabilities": total_l,
         "net_worth": net_worth,
-        "assets": [_asset_to_out(a) for a in assets],
+        "assets": asset_out,
         "liabilities": [_liability_to_out(l) for l in liabilities],
         "allocation": allocation,
     }

@@ -24,6 +24,8 @@ def dashboard_summary(
     Returns all stats needed by the dashboard in one call.
     Optionally filtered by member_id.
     """
+    from routers.taxharvest import get_current_fy
+    fy = get_current_fy()
     fid = current_user.family_id
 
     # Holdings
@@ -57,7 +59,7 @@ def dashboard_summary(
     assets      = aq.all()
     liabilities = lq.all()
 
-    total_a   = sum(a.value for a in assets)
+    total_a   = sum(a.value for a in assets) + mf_current
     total_l   = sum(l.value for l in liabilities)
     net_worth = total_a - total_l
 
@@ -65,6 +67,9 @@ def dashboard_summary(
     cat_map = {}
     for a in assets:
         cat_map[a.category] = cat_map.get(a.category, 0) + a.value
+    if mf_current > 0:
+        cat_map["Mutual Funds"] = cat_map.get("Mutual Funds", 0) + mf_current
+
     total_for_alloc = sum(cat_map.values()) or 1
     allocation = [
         {
@@ -126,8 +131,8 @@ def _build_alerts(policies, holdings, assets, liabilities) -> list:
 
     # LTCG opportunity alert
     ltcg_gain = sum(max(h.current_value - h.invested_value, 0) for h in holdings)
-    if 0 < ltcg_gain < 100000:
-        remaining = 100000 - ltcg_gain
+    if 0 < ltcg_gain < 125000:
+        remaining = 125000 - ltcg_gain
         alerts.append({
             "icon": "🌾",
             "title": "Tax Harvest Opportunity",
@@ -147,7 +152,7 @@ def _build_alerts(policies, holdings, assets, liabilities) -> list:
         })
 
     # High debt-to-asset ratio
-    total_a = sum(a.value for a in assets)
+    total_a = sum(a.value for a in assets) + sum(h.current_value for h in holdings)
     total_l = sum(l.value for l in liabilities)
     if total_a > 0 and total_l / total_a > 0.3:
         alerts.append({

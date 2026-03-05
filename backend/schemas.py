@@ -30,15 +30,30 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
-    pan: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    pan: Optional[str] = None
+    current_password: Optional[str] = None
+    new_password: Optional[str] = None
 
     @field_validator("pan")
     @classmethod
     def validate_pan(cls, v):
-        pan = v.strip().upper()
-        if not re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$", pan):
-            raise ValueError("Invalid PAN format. Expected: ABCDE1234F")
-        return pan
+        if v:
+            pan = v.strip().upper()
+            if not re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$", pan):
+                raise ValueError("Invalid PAN format. Expected: ABCDE1234F")
+            return pan
+        return v
+
+    @field_validator("new_password")
+    @classmethod
+    def password_min_length(cls, v):
+        if v and len(v) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return v
 
 
 class TokenResponse(BaseModel):
@@ -64,8 +79,8 @@ class UserOut(BaseModel):
 class MemberCreate(BaseModel):
     name: str
     relation: str = "Self"
+    email: EmailStr                # mandatory — used for invitation
     pan: Optional[str] = None
-    email: Optional[str] = None
 
     @field_validator("pan")
     @classmethod
