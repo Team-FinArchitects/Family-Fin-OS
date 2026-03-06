@@ -1,3 +1,11 @@
 .env
 .env.*
 !.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# Auto-generated specs
+swagger.json
+openapi.json
