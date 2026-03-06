@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 export default function Modal({ open, onClose, title, children }) {
   // Close on Escape key
@@ -11,7 +12,7 @@ export default function Modal({ open, onClose, title, children }) {
 
   if (!open) return null
 
-  return (
+  return createPortal(
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal">
         <div className="modal-hd">
@@ -20,6 +21,7 @@ export default function Modal({ open, onClose, title, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

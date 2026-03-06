@@ -7,9 +7,10 @@ import MV from '../components/MV'
 import DonutChart from '../components/DonutChart'
 import Modal from '../components/Modal'
 import { fmtFull, fmtLakh } from '../utils/format'
+import { EditIcon, DeleteIcon } from '../components/Icons'
 
 const ASSET_CATS = ['Mutual Funds', 'Stocks', 'FD / Bonds', 'Savings Account', 'Gold', 'Property', 'EPF / NPS', 'Others']
-const ICON_MAP   = { 'Mutual Funds': '📈', 'Stocks': '📊', 'FD / Bonds': '💳', 'Savings Account': '🏦', 'Gold': '🥇', 'Property': '🏠', 'EPF / NPS': '🏛️', 'Others': '💰', 'Home Loan': '🏠', 'Vehicle Loan': '🚗', 'Personal Loan': '💸' }
+const ICON_MAP = { 'Mutual Funds': '📈', 'Stocks': '📊', 'FD / Bonds': '💳', 'Savings Account': '🏦', 'Gold': '🥇', 'Property': '🏠', 'EPF / NPS': '🏛️', 'Others': '💰', 'Home Loan': '🏠', 'Vehicle Loan': '🚗', 'Personal Loan': '💸' }
 
 // ─── Integration definitions ───────────────────────────────────────────────────
 const INTEGRATIONS = [
@@ -116,10 +117,10 @@ const INTEGRATIONS = [
 
 export default function NetWorthPage() {
   const { selectedMember, showToast } = useApp()
-  const [members, setMembers]   = useState([])
-  const [summary, setSummary]   = useState(null)
+  const [members, setMembers] = useState([])
+  const [summary, setSummary] = useState(null)
   const [assetModal, setAssetModal] = useState(false)
-  const [liabModal,  setLiabModal]  = useState(false)
+  const [liabModal, setLiabModal] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
   const [form, setForm] = useState({ name: '', category: 'Others', member_id: '', value: '', is_family_wide: false })
 
@@ -129,11 +130,11 @@ export default function NetWorthPage() {
   // Per-integration selected member
   const [integMember, setIntegMember] = useState({})
   // MFCentral modal
-  const [mfcModal, setMfcModal]   = useState(false)
-  const [mfcPan, setMfcPan]       = useState('')
+  const [mfcModal, setMfcModal] = useState(false)
+  const [mfcPan, setMfcPan] = useState('')
   const [mfcTargetMid, setMfcTargetMid] = useState(null)
   // DigiLocker modal
-  const [dlModal, setDlModal]     = useState(false)
+  const [dlModal, setDlModal] = useState(false)
   const [dlPolicies, setDlPolicies] = useState([])
   const [dlTargetMid, setDlTargetMid] = useState(null)
 
@@ -149,10 +150,10 @@ export default function NetWorthPage() {
       // Handle provider callbacks — e.g. /?aa_connected=3#/networth
       const params = new URLSearchParams(window.location.search)
       const checks = [
-        { param: 'aa_connected',    key: 'aa',        msg: 'Bank accounts connected via Account Aggregator! 🏦' },
-        { param: 'mfc_connected',   key: 'mfcentral', msg: 'Mutual fund folios fetched from MF Central! 📈' },
-        { param: 'cibil_connected', key: 'cibil',     msg: 'Credit report & liabilities fetched via CIBIL! 📊' },
-        { param: 'dl_connected',    key: 'digilocker', msg: 'DigiLocker documents imported! 🔐' },
+        { param: 'aa_connected', key: 'aa', msg: 'Bank accounts connected via Account Aggregator! 🏦' },
+        { param: 'mfc_connected', key: 'mfcentral', msg: 'Mutual fund folios fetched from MF Central! 📈' },
+        { param: 'cibil_connected', key: 'cibil', msg: 'Credit report & liabilities fetched via CIBIL! 📊' },
+        { param: 'dl_connected', key: 'digilocker', msg: 'DigiLocker documents imported! 🔐' },
       ]
       checks.forEach(({ param, key, msg }) => {
         const mid = params.get(param)
@@ -175,7 +176,7 @@ export default function NetWorthPage() {
 
   function loadSummary() {
     const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
-    networthApi.summary(mid).then(r => setSummary(r.data)).catch(() => {})
+    networthApi.summary(mid).then(r => setSummary(r.data)).catch(() => { })
   }
 
   // ── helpers ─────────────────────────────────────────────────────────────────
@@ -354,11 +355,11 @@ export default function NetWorthPage() {
 
   // Connect dispatcher
   function handleConnect(key, mid) {
-    if (key === 'aa')         return handleAAConnect(mid)
-    if (key === 'mfcentral')  return openMFCentral(mid)
-    if (key === 'cibil')      return handleCIBIL(mid)
+    if (key === 'aa') return handleAAConnect(mid)
+    if (key === 'mfcentral') return openMFCentral(mid)
+    if (key === 'cibil') return handleCIBIL(mid)
     if (key === 'digilocker') return handleDigiLocker(mid)
-    if (key === 'cams')       return handleCAMS(mid)
+    if (key === 'cams') return handleCAMS(mid)
   }
 
   const s = summary || {}
@@ -373,7 +374,7 @@ export default function NetWorthPage() {
       {/* Net Worth Hero */}
       <div className="stats-row">
         <div className="stat-card" style={{ gridColumn: '1/-1' }}>
-          <div className="stat-accent-bar" style={{ background: 'linear-gradient(90deg, var(--accent), var(--teal))' }}/>
+          <div className="stat-accent-bar" style={{ background: 'linear-gradient(90deg, var(--accent), var(--teal))' }} />
           <div className="sc-icon">💰</div>
           <div className="sc-label">Family Net Worth</div>
           <div className="sc-value"><MV>{fmtFull(nw)}</MV></div>
@@ -404,7 +405,7 @@ export default function NetWorthPage() {
       <div className="integ-grid" style={{ marginBottom: 28 }}>
         {INTEGRATIONS.map(integ => {
           const mid = integMember[integ.key] || (members[0]?.id ? String(members[0].id) : '')
-          const st  = getStatus(integ.key, mid)
+          const st = getStatus(integ.key, mid)
 
           return (
             <div key={integ.key} className="integ-card">
@@ -513,8 +514,8 @@ export default function NetWorthPage() {
                 <div className="asset-amt"><MV>{fmtLakh(a.value)}</MV></div>
                 {a.id !== 0 && (
                   <>
-                    <button className="asset-edit" onClick={() => openEditAsset(a)}>✏️</button>
-                    <button className="asset-edit" onClick={() => removeAsset(a.id)}>🗑</button>
+                    <button className="asset-edit" onClick={() => openEditAsset(a)}><EditIcon /></button>
+                    <button className="asset-edit" onClick={() => removeAsset(a.id)}><DeleteIcon /></button>
                   </>
                 )}
               </div>
@@ -544,8 +545,8 @@ export default function NetWorthPage() {
                   <div className="asset-owner">{l.member_name} · {l.category}</div>
                 </div>
                 <div className="asset-amt" style={{ color: 'var(--red-lt)' }}>− <MV>{fmtLakh(l.value)}</MV></div>
-                <button className="asset-edit" onClick={() => openEditLiab(l)}>✏️</button>
-                <button className="asset-edit" onClick={() => removeLiab(l.id)}>🗑</button>
+                <button className="asset-edit" onClick={() => openEditLiab(l)}><EditIcon /></button>
+                <button className="asset-edit" onClick={() => removeLiab(l.id)}><DeleteIcon /></button>
               </div>
             ))
           }
