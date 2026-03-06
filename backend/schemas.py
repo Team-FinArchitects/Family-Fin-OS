@@ -32,6 +32,58 @@ class LoginRequest(BaseModel):
     password: str
 
 
+# ─── MOBILE OTP AUTH ──────────────────────────────────────────────────────────
+
+class MobileRegisterRequest(BaseModel):
+    family_name: str
+    full_name: str
+    mobile: str
+
+    @field_validator("mobile")
+    @classmethod
+    def validate_mobile(cls, v):
+        mobile = v.strip().replace(" ", "").replace("-", "")
+        if not re.match(r"^[6-9]\d{9}$", mobile):
+            raise ValueError("Enter a valid 10-digit Indian mobile number")
+        return mobile
+
+    @field_validator("family_name")
+    @classmethod
+    def family_name_required(cls, v):
+        if not v.strip():
+            raise ValueError("Family name is required")
+        return v.strip()
+
+
+class OtpSendRequest(BaseModel):
+    mobile: str
+
+    @field_validator("mobile")
+    @classmethod
+    def validate_mobile(cls, v):
+        mobile = v.strip().replace(" ", "").replace("-", "")
+        if not re.match(r"^[6-9]\d{9}$", mobile):
+            raise ValueError("Enter a valid 10-digit Indian mobile number")
+        return mobile
+
+
+class OtpVerifyRequest(BaseModel):
+    mobile: str
+    otp: str
+
+    @field_validator("otp")
+    @classmethod
+    def validate_otp(cls, v):
+        if not re.match(r"^\d{6}$", v.strip()):
+            raise ValueError("OTP must be 6 digits")
+        return v.strip()
+
+
+class OtpSendResponse(BaseModel):
+    message: str
+    dev_otp: Optional[str] = None  # only set when SMS fails (dev/testing fallback)
+
+
 class ProfileUpdateRequest(BaseModel):
     full_name: Optional[str] = None
     pan: Optional[str] = None
@@ -64,7 +116,8 @@ class TokenResponse(BaseModel):
 
 class UserOut(BaseModel):
     id: int
-    email: str
+    email: Optional[str]
+    mobile: Optional[str]
     full_name: str
     pan: Optional[str]
     family_id: int
@@ -79,8 +132,18 @@ class UserOut(BaseModel):
 class MemberCreate(BaseModel):
     name: str
     relation: str = "Self"
-    email: EmailStr                # mandatory — used for invitation
+    mobile: Optional[str] = None   # used for sharing/invitation via SMS
     pan: Optional[str] = None
+
+    @field_validator("mobile")
+    @classmethod
+    def validate_mobile(cls, v):
+        if v:
+            mobile = v.strip().replace(" ", "").replace("-", "")
+            if not re.match(r"^[6-9]\d{9}$", mobile):
+                raise ValueError("Enter a valid 10-digit Indian mobile number")
+            return mobile
+        return v
 
     @field_validator("pan")
     @classmethod
@@ -105,7 +168,7 @@ class MemberOut(BaseModel):
     name: str
     relation: str
     pan: Optional[str]
-    email: Optional[str]
+    mobile: Optional[str]
     initials: str
     color: str
     family_id: int

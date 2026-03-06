@@ -2,21 +2,20 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 
 const NAV = [
-  { group: 'Overview', items: [
-    { to: '/',            icon: '🏠', label: 'Dashboard' },
-    { to: '/networth',    icon: '📊', label: 'Net Worth' },
+  { group: 'Main', items: [
+    { to: '/',           icon: '🏠', label: 'Dashboard' },
+    { to: '/portfolio',  icon: '📈', label: 'Portfolio' },
+    { to: '/taxharvest', icon: '✂️', label: 'Tax Harvesting' },
   ]},
-  { group: 'Investments', items: [
-    { to: '/portfolio',   icon: '📈', label: 'Portfolio' },
-    { to: '/taxharvest',  icon: '🌾', label: 'Tax Harvesting' },
-  ]},
-  { group: 'Protection', items: [
-    { to: '/insurance',   icon: '🛡️', label: 'Insurance', badge: null },
+  { group: 'Assets', items: [
+    { to: '/networth',   icon: '💰', label: 'Net Worth' },
+    { to: '/insurance',  icon: '🛡️', label: 'Insurance', badge: '2' },
   ]},
   { group: 'Account', items: [
-    { to: '/members',     icon: '👨‍👩‍👧', label: 'Onboard Member' },
-    { to: '/integrations',icon: '🔗', label: 'Integrations' },
-    { to: '/profile',     icon: '⚙️', label: 'Profile & Share' },
+    { to: '/members',    icon: '👥', label: 'Members' },
+    { to: '/profile',    icon: '👤', label: 'Profile' },
+    { to: '/share',      icon: '🔗', label: 'Share & Advisors' },
+    { to: '/digilocker', icon: '🔒', label: 'DigiLocker' },
   ]},
 ]
 
@@ -34,7 +33,7 @@ export default function Sidebar() {
     <nav className="sidebar">
       <div className="sb-logo">
         <div className="sb-logo-gem">💎</div>
-        <div className="sb-logo-text">FamilyFinOs</div>
+        <div className="sb-logo-text">FamilyFinOS</div>
       </div>
 
       {NAV.map((grp) => (
@@ -48,22 +47,16 @@ export default function Sidebar() {
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <span className="ni">{item.icon}</span>
-              {item.label}
-              {item.badge !== null && item.badge !== undefined && (
-                <span className="nav-badge">{item.badge}</span>
-              )}
+              <span>{item.label}</span>
+              {item.badge && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           ))}
         </div>
       ))}
 
       <div className="sb-footer">
-        <button
-          className="nav-item"
-          style={{ color: 'var(--red-lt)', width: '100%' }}
-          onClick={handleLogout}
-        >
-          <span className="ni">🚪</span> Sign Out
+        <button className="nav-item" style={{ color: 'var(--red-lt)', width: '100%' }} onClick={handleLogout}>
+          <span className="ni">🚪</span> <span>Sign Out</span>
         </button>
       </div>
     </nav>

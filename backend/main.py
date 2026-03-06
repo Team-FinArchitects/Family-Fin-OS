@@ -7,7 +7,7 @@ import logging
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from database import engine, Base
-from routers import auth, members, portfolio, insurance, networth, taxharvest, ai_agent, share, dashboard
+from routers import auth, members, portfolio, insurance, networth, taxharvest, ai_agent, share, dashboard, aggregator, digilocker
 
 load_dotenv()
 
@@ -60,8 +60,10 @@ app.include_router(insurance.router,  prefix="/api/insurance",  tags=["Insurance
 app.include_router(networth.router,   prefix="/api/networth",   tags=["Net Worth"])
 app.include_router(taxharvest.router, prefix="/api/taxharvest", tags=["Tax Harvesting"])
 app.include_router(ai_agent.router,   prefix="/api/ai",         tags=["AI Agent"])
-app.include_router(share.router,      prefix="/api/share",      tags=["Share"])
-app.include_router(dashboard.router,  prefix="/api/dashboard",  tags=["Dashboard"])
+app.include_router(share.router,       prefix="/api/share",       tags=["Share"])
+app.include_router(dashboard.router,   prefix="/api/dashboard",   tags=["Dashboard"])
+app.include_router(aggregator.router,  prefix="/api/aggregator",  tags=["Aggregator"])
+app.include_router(digilocker.router,  prefix="/api/digilocker",  tags=["DigiLocker"])
 
 
 @app.get("/api/health")

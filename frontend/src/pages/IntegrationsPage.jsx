@@ -1,20 +1,7 @@
-import { useApp } from '../context/AppContext'
-
-const INTEGRATIONS = [
-  { name: 'MFCentral',          provider: 'AMFI',              ico: '📈', status: 'live',   statusTxt: 'Available',    desc: 'Fetch all MF folios directly (requires authorization)' },
-  { name: 'CAMS / KFintech',    provider: 'RTAs',              ico: '📂', status: 'live',   statusTxt: 'Available',    desc: 'CAS upload supported — PDF & CSV' },
-  { name: 'DigiLocker',         provider: 'Govt of India',     ico: '🔐', status: 'live',   statusTxt: 'Available',    desc: 'Fetch insurance & investment docs' },
-  { name: 'Account Aggregator', provider: 'RBI AA Framework',  ico: '🏦', status: 'soon',   statusTxt: 'Coming Soon',  desc: 'Bank accounts, FDs, statements via RBI AA' },
-  { name: 'EPFO UAN',           provider: 'EPFO',              ico: '🏛️', status: 'soon',   statusTxt: 'Coming Soon',  desc: 'EPF balance & passbook statements' },
-  { name: 'NPS',                provider: 'PFRDA / NSDL',      ico: '📋', status: 'soon',   statusTxt: 'Coming Soon',  desc: 'NPS balance, transactions & statements' },
-  { name: 'Stocks & Demat',     provider: 'CDSL / NSDL',       ico: '📊', status: 'future', statusTxt: 'Future Scope', desc: 'Equity holdings via SEBI CDG' },
-  { name: 'Credit Cards',       provider: 'AA Framework',      ico: '💳', status: 'future', statusTxt: 'Future Scope', desc: 'Statements & outstanding via Account Aggregator' },
-  { name: 'Insurance Policies', provider: 'IIB / DigiLocker',  ico: '🛡️', status: 'future', statusTxt: 'Future Scope', desc: 'Policy fetch via IIB registry & DigiLocker' },
-  { name: 'GST / ITR Data',     provider: 'GSTN / Income Tax', ico: '📑', status: 'future', statusTxt: 'Future Scope', desc: 'Tax filing data & GST returns' },
-]
+import { useNavigate } from 'react-router-dom'
 
 export default function IntegrationsPage() {
-  const { showToast } = useApp()
+  const navigate = useNavigate()
 
   return (
     <div className="page">
@@ -26,56 +13,25 @@ export default function IntegrationsPage() {
       </div>
 
       <div className="ai-banner" style={{ marginBottom: 24 }}>
-        <div className="ai-banner-ico">ℹ️</div>
+        <div className="ai-banner-ico">🔗</div>
         <div className="ai-banner-body">
-          <div className="ai-banner-title">Authorization Required for Some Integrations</div>
+          <div className="ai-banner-title">Integrations have moved to Net Worth</div>
           <div className="ai-banner-sub">
-            Integrations marked "Future Scope" require government / RBI authorization and will be enabled as regulations evolve.
-            "Coming Soon" integrations are in development.
+            All data integrations are now available per family member inside the <strong>Net Worth</strong> tab.
+            Connect MFCentral, Account Aggregator, DigiLocker, and more — individually for each member.
           </div>
         </div>
+        <button
+          className="btn btn-teal btn-sm"
+          style={{ marginLeft: 'auto', flexShrink: 0 }}
+          onClick={() => navigate('/networth')}
+        >
+          Go to Net Worth →
+        </button>
       </div>
 
-      <div className="integ-grid">
-        {INTEGRATIONS.map(i => (
-          <div key={i.name} className="integ-card">
-            <div className="integ-ico">{i.ico}</div>
-            <div className="integ-name">{i.name}</div>
-            <div className="integ-provider">{i.provider}</div>
-            <div className={`integ-status ${i.status}`}>{i.statusTxt}</div>
-            <p style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 12 }}>{i.desc}</p>
-            {i.status === 'live' && (
-              <button
-                className="btn btn-teal btn-sm"
-                style={{ width: '100%' }}
-                onClick={() => showToast(`Connecting to ${i.name}…`, 'success')}
-              >
-                Connect
-              </button>
-            )}
-            {i.status === 'soon' && (
-              <button
-                className="btn btn-ghost btn-sm"
-                style={{ width: '100%' }}
-                onClick={() => showToast('We\'ll notify you when this is ready!', 'success')}
-              >
-                Notify Me
-              </button>
-            )}
-            {i.status === 'future' && (
-              <button
-                className="btn btn-sm"
-                style={{ width: '100%', background: 'rgba(124,58,237,0.1)', color: 'var(--purple-lt)', border: '1px solid rgba(124,58,237,0.2)', cursor: 'default' }}
-              >
-                Future Scope
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Roadmap */}
-      <div className="card" style={{ marginTop: 24 }}>
+      {/* Roadmap kept here for reference */}
+      <div className="card" style={{ marginTop: 8 }}>
         <div className="card-hd">
           <div className="card-title">Integration Roadmap</div>
         </div>

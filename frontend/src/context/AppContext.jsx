@@ -8,14 +8,13 @@ export function AppProvider({ children }) {
   })
   const [fy, setFy] = useState(() => {
     const today = new Date()
-    const month = today.getMonth() // 0-indexed
-    const year = today.getFullYear()
-    if (month < 3) { // Jan-Mar
-      return `${year - 1}-${String(year).slice(-2)}`
-    }
+    const month = today.getMonth()
+    const year  = today.getFullYear()
+    if (month < 3) return `${year - 1}-${String(year).slice(-2)}`
     return `${year}-${String(year + 1).slice(-2)}`
   })
   const [selectedMember, setSelectedMember] = useState('all')
+  const [masked, setMasked] = useState(false)
   const [toast, setToast] = useState({ msg: '', type: 'success', show: false })
   const toastTimer = useRef(null)
 
@@ -39,11 +38,14 @@ export function AppProvider({ children }) {
     }, 3000)
   }, [])
 
+  const toggleMask = useCallback(() => setMasked(m => !m), [])
+
   return (
     <AppContext.Provider value={{
       user, login, logout,
       fy, setFy,
       selectedMember, setSelectedMember,
+      masked, toggleMask,
       toast, showToast,
     }}>
       {children}

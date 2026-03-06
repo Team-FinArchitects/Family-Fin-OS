@@ -32,6 +32,11 @@ export const authApi = {
   register: (data) => api.post('/auth/register', data),
   me: () => api.get('/auth/me'),
   updateProfile: (data) => api.patch('/auth/profile', data),
+
+  // Mobile OTP auth
+  registerMobile: (data) => api.post('/auth/register-mobile', data),
+  sendOtp: (mobile) => api.post('/auth/send-otp', { mobile }),
+  verifyOtp: (mobile, otp) => api.post('/auth/verify-otp', { mobile, otp }),
 }
 
 // ─── Members ─────────────────────────────────────────────────────────────────
@@ -99,4 +104,36 @@ export const dashboardApi = {
 export const shareApi = {
   generate: (data) => api.post('/share/generate', data),
   view: (token) => api.get(`/share/view/${token}`),
+}
+
+// ─── Account Aggregator (AA) + MF Central + CIBIL ────────────────────────────
+export const aggregatorApi = {
+  // Finvu AA — get redirect URL then do window.location.href = url
+  getAARedirectUrl: (memberId) => api.get('/aggregator/aa/redirect-url', {
+    params: { member_id: memberId },
+  }),
+  listFIPs: () => api.get('/aggregator/aa/fip-list'),
+
+  // MF Central — get redirect URL with PAN
+  getMFCentralRedirectUrl: (memberId, pan) => api.get('/aggregator/mfcentral/redirect-url', {
+    params: { member_id: memberId, pan },
+  }),
+
+  // CIBIL — get redirect URL for credit report + liabilities
+  getCIBILRedirectUrl: (memberId) => api.get('/aggregator/cibil/redirect-url', {
+    params: { member_id: memberId },
+  }),
+}
+
+// ─── DigiLocker ───────────────────────────────────────────────────────────────
+export const digilockerApi = {
+  getAuthUrl: (memberId) => api.get('/digilocker/auth-url', {
+    params: memberId ? { member_id: memberId } : {},
+  }),
+  fetchDocuments: (memberId) => api.get('/digilocker/documents', {
+    params: memberId ? { member_id: memberId } : {},
+  }),
+  handleCallback: (code, state) => api.get('/digilocker/callback', {
+    params: { code, state },
+  }),
 }

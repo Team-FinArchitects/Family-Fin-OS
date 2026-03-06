@@ -1,192 +1,144 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { authApi } from '../api/client'
 import { useApp } from '../context/AppContext'
+import { authApi } from '../api/client'
 
-function validate(fields) {
-  const errors = {}
-  if ('email' in fields && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email))
-    errors.email = 'Please enter a valid email address.'
-  if ('password' in fields && fields.password.length < 8)
-    errors.password = 'Password must be at least 8 characters.'
-  if ('family_name' in fields && !fields.family_name.trim())
-    errors.family_name = 'Family name is required.'
-  return errors
-}
-
-export default function AuthPage({ mode = 'login' }) {
-  const [tab, setTab] = useState(mode)
-  const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState({})
+export default function AuthPage() {
   const { login, showToast } = useApp()
   const navigate = useNavigate()
+  const [phone, setPhone]   = useState('')
+  const [step, setStep]     = useState('phone') // 'phone' | 'otp'
+  const [otp, setOtp]       = useState(['','','','','',''])
+  const [loading, setLoading] = useState(false)
+  const [devOtp, setDevOtp] = useState(null)
+  const refs = [useRef(), useRef(), useRef(), useRef(), useRef(), useRef()]
 
-  // Login form
-  const [lEmail, setLEmail] = useState('')
-  const [lPw, setLPw] = useState('')
-  const [showLPw, setShowLPw] = useState(false)
-
-  // Register form
-  const [rFamily, setRFamily] = useState('')
-  const [rName, setRName] = useState('')
-  const [rEmail, setREmail] = useState('')
-  const [rPw, setRPw] = useState('')
-  const [showRPw, setShowRPw] = useState(false)
-
-  async function handleLogin(e) {
-    e.preventDefault()
-    const errs = validate({ email: lEmail, password: lPw })
-    if (Object.keys(errs).length) { setErrors(errs); return }
+  async function sendOtp() {
+    if (phone.length < 10) { showToast('Enter a valid 10-digit mobile number', 'error'); return }
     setLoading(true)
     try {
-      const { data } = await authApi.login({ email: lEmail, password: lPw })
-      login(data.user, data.access_token)
-      showToast(`Welcome back, ${data.user.full_name}! 👋`, 'success')
-      navigate('/')
+      const res = await authApi.sendOtp(phone)
+      setDevOtp(res.data?.dev_otp || null)
+      setStep('otp')
+      setTimeout(() => refs[0].current?.focus(), 100)
     } catch (err) {
-      showToast(err.response?.data?.detail || 'Login failed.', 'error')
-    } finally {
-      setLoading(false)
-    }
+      const detail = err.response?.data?.detail || ''
+      if (detail.includes('not registered')) {
+        // Try register-mobile
+        try {
+          const rRes = await authApi.registerMobile({ mobile: phone, full_name: 'New User', family_name: 'My Family' })
+          setDevOtp(rRes.data?.dev_otp || null)
+          setStep('otp')
+          setTimeout(() => refs[0].current?.focus(), 100)
+        } catch {
+          showToast('Could not send OTP. Try again.', 'error')
+        }
+      } else {
+        showToast(detail || 'Failed to send OTP', 'error')
+      }
+    } finally { setLoading(false) }
   }
 
-  async function handleRegister(e) {
-    e.preventDefault()
-    const errs = validate({ family_name: rFamily, email: rEmail, password: rPw })
-    if (Object.keys(errs).length) { setErrors(errs); return }
+  function handleOtpInput(val, idx) {
+    const digits = val.replace(/\D/g,'').slice(-1)
+    const next = [...otp]; next[idx] = digits
+    setOtp(next)
+    if (digits && idx < 5) refs[idx + 1].current?.focus()
+  }
+
+  function handleOtpKey(e, idx) {
+    if (e.key === 'Backspace' && !otp[idx] && idx > 0) refs[idx - 1].current?.focus()
+  }
+
+  async function verify() {
+    const code = otp.join('')
+    if (code.length < 6) { showToast('Enter the 6-digit OTP', 'error'); return }
     setLoading(true)
     try {
-      const { data } = await authApi.register({
-        family_name: rFamily.trim(),
-        full_name: rName.trim() || 'Admin',
-        email: rEmail,
-        password: rPw,
-      })
-      login(data.user, data.access_token)
-      showToast(`Welcome to FamilyFinOs, ${data.user.full_name}! 🎉`, 'success')
+      const res = await authApi.verifyOtp(phone, code)
+      login(res.data.user, res.data.access_token)
+      showToast('Welcome to FamilyFinOS!', 'success')
       navigate('/')
     } catch (err) {
-      showToast(err.response?.data?.detail || 'Registration failed.', 'error')
-    } finally {
-      setLoading(false)
-    }
+      showToast(err.response?.data?.detail || 'Invalid OTP', 'error')
+    } finally { setLoading(false) }
   }
-
-  const clearErr = (field) => setErrors((e) => { const n = { ...e }; delete n[field]; return n })
 
   return (
-    <div className="auth-screen">
-      <div className="auth-wrap">
-        <div className="auth-brand">
-          <div className="auth-logo-row">
-            <div className="logo-gem">💎</div>
-            <div className="logo-text">FamilyFinOs</div>
-          </div>
-          <p className="auth-tagline">Your Family Financial Operating System</p>
-        </div>
+    <div className="login-page">
+      <div className="login-card">
+        <div className="login-gem">F</div>
+        <h2 style={{ fontSize: '24px', marginBottom: '6px' }}>FamilyFinOS</h2>
+        <p style={{ fontSize: '13px', color: 'var(--text2)', marginBottom: '28px' }}>
+          Your family's financial operating system.
+        </p>
 
-        <div className="auth-card">
-          <div className="auth-tab-row">
-            <button className={`auth-tab ${tab === 'login' ? 'active' : ''}`} onClick={() => { setTab('login'); setErrors({}) }}>Sign In</button>
-            <button className={`auth-tab ${tab === 'register' ? 'active' : ''}`} onClick={() => { setTab('register'); setErrors({}) }}>Register</button>
-          </div>
+        {step === 'phone' && (
+          <>
+            <div className="phone-input-wrap">
+              <span className="phone-prefix">🇮🇳 +91</span>
+              <input
+                className="phone-input"
+                type="tel"
+                maxLength={10}
+                placeholder="Enter mobile number"
+                value={phone}
+                onChange={e => setPhone(e.target.value.replace(/\D/g,''))}
+                onKeyDown={e => e.key === 'Enter' && sendOtp()}
+                autoFocus
+              />
+            </div>
+            <button className="login-btn" onClick={sendOtp} disabled={loading}>
+              {loading ? 'Sending…' : 'Send OTP →'}
+            </button>
+            <div className="login-divider">or</div>
+            <button className="btn btn-ghost" style={{ width: '100%', padding: '11px', borderRadius: '9px', fontSize: '13px' }}>
+              📧 &nbsp;Email / PAN Login
+            </button>
+          </>
+        )}
 
-          {tab === 'login' && (
-            <form onSubmit={handleLogin}>
-              <div className="form-group">
-                <label>Email Address</label>
-                <div className="input-wrap">
-                  <span className="input-icon">✉️</span>
-                  <input type="email" placeholder="you@example.com" value={lEmail}
-                    className={errors.email ? 'err' : ''}
-                    onChange={(e) => { setLEmail(e.target.value); clearErr('email') }} />
-                </div>
-                {errors.email && <div className="form-err show">{errors.email}</div>}
+        {step === 'otp' && (
+          <>
+            <p style={{ fontSize: '13px', color: 'var(--text2)', marginBottom: '14px' }}>
+              OTP sent to <strong>+91 {phone.slice(0,5)} {phone.slice(5)}</strong>
+            </p>
+            {devOtp && (
+              <div style={{ background: 'rgba(37,99,235,0.1)', border: '1px solid var(--accent)', borderRadius: '8px', padding: '10px', marginBottom: '12px', fontSize: '13px', color: 'var(--accent-lt)' }}>
+                📱 SMS unavailable — Your OTP: <strong style={{ fontSize: '18px', letterSpacing: '4px' }}>{devOtp}</strong>
               </div>
+            )}
+            <div className="otp-row">
+              {otp.map((d, i) => (
+                <input
+                  key={i}
+                  ref={refs[i]}
+                  className="otp-box"
+                  maxLength={1}
+                  type="text"
+                  inputMode="numeric"
+                  value={d}
+                  onChange={e => handleOtpInput(e.target.value, i)}
+                  onKeyDown={e => handleOtpKey(e, i)}
+                />
+              ))}
+            </div>
+            <button className="login-btn" onClick={verify} disabled={loading}>
+              {loading ? 'Verifying…' : 'Verify & Enter →'}
+            </button>
+            <button
+              className="btn btn-ghost"
+              style={{ width: '100%', marginTop: '10px', padding: '10px', borderRadius: '9px' }}
+              onClick={() => { setStep('phone'); setOtp(['','','','','','']); setDevOtp(null) }}
+            >
+              ← Change Number
+            </button>
+          </>
+        )}
 
-              <div className="form-group">
-                <label>Password</label>
-                <div className="input-wrap">
-                  <span className="input-icon">🔒</span>
-                  <input type={showLPw ? 'text' : 'password'} placeholder="Minimum 8 characters" value={lPw}
-                    className={errors.password ? 'err' : ''}
-                    onChange={(e) => { setLPw(e.target.value); clearErr('password') }} />
-                  <span className="input-icon" style={{ cursor: 'pointer', right: 12, left: 'auto', position: 'absolute' }}
-                    onClick={() => setShowLPw(v => !v)}>{showLPw ? '🙈' : '👁️'}</span>
-                </div>
-                {errors.password && <div className="form-err show">{errors.password}</div>}
-              </div>
-
-              <button type="submit" className="btn-primary" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign In →'}
-              </button>
-              <p className="auth-footer">
-                New here?{' '}
-                <span onClick={() => setTab('register')}>Create your family account</span>
-              </p>
-            </form>
-          )}
-
-          {tab === 'register' && (
-            <form onSubmit={handleRegister}>
-              <div className="form-group">
-                <label>Family / Household Name</label>
-                <div className="input-wrap">
-                  <span className="input-icon">🏠</span>
-                  <input type="text" placeholder="e.g. The Sharma Family" value={rFamily}
-                    className={errors.family_name ? 'err' : ''}
-                    onChange={(e) => { setRFamily(e.target.value); clearErr('family_name') }} />
-                </div>
-                {errors.family_name && <div className="form-err show">{errors.family_name}</div>}
-              </div>
-
-              <div className="form-group">
-                <label>Your Full Name</label>
-                <div className="input-wrap">
-                  <span className="input-icon">👤</span>
-                  <input type="text" placeholder="Suresh Sharma" value={rName}
-                    onChange={(e) => setRName(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Email Address</label>
-                <div className="input-wrap">
-                  <span className="input-icon">✉️</span>
-                  <input type="email" placeholder="you@example.com" value={rEmail}
-                    className={errors.email ? 'err' : ''}
-                    onChange={(e) => { setREmail(e.target.value); clearErr('email') }} />
-                </div>
-                {errors.email && <div className="form-err show">{errors.email}</div>}
-              </div>
-
-              <div className="form-group">
-                <label>Password</label>
-                <div className="input-wrap">
-                  <span className="input-icon">🔒</span>
-                  <input type={showRPw ? 'text' : 'password'} placeholder="Minimum 8 characters" value={rPw}
-                    className={errors.password ? 'err' : ''}
-                    onChange={(e) => { setRPw(e.target.value); clearErr('password') }} />
-                  <span className="input-icon" style={{ cursor: 'pointer', right: 12, left: 'auto', position: 'absolute' }}
-                    onClick={() => setShowRPw(v => !v)}>{showRPw ? '🙈' : '👁️'}</span>
-                </div>
-                {errors.password && <div className="form-err show">{errors.password}</div>}
-              </div>
-
-              <div className="form-hint" style={{ marginBottom: 16 }}>
-                💡 You can add your PAN on your Profile page after signing in.
-              </div>
-
-              <button type="submit" className="btn-primary" disabled={loading}>
-                {loading ? 'Creating account…' : 'Create Family Account →'}
-              </button>
-              <p className="auth-footer">
-                Already registered?{' '}
-                <span onClick={() => setTab('login')}>Sign in</span>
-              </p>
-            </form>
-          )}
-        </div>
+        <p style={{ fontSize: '11px', color: 'var(--text3)', marginTop: '16px' }}>
+          Encrypted • Never sold • Aadhaar-grade security
+        </p>
       </div>
     </div>
   )

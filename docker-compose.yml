@@ -46,6 +46,18 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       APP_URL: ${APP_URL:-http://localhost}
       CORS_ORIGINS: "http://localhost,http://localhost:80,http://frontend"
+      # ── SMS OTP ──────────────────────────────────────────────────────────────
+      SMS_PROVIDER: ${SMS_PROVIDER:-fast2sms}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID:-}
+      # ── Finvu AA (RBI Account Aggregator) ────────────────────────────────────
+      FINVU_BASE_URL: ${FINVU_BASE_URL:-https://webvwap.finvu.in}
+      FINVU_CLIENT_API_KEY: ${FINVU_CLIENT_API_KEY:-}
+      # ── MF Central (AMFI) ────────────────────────────────────────────────────
+      MFCENTRAL_API_KEY: ${MFCENTRAL_API_KEY:-}
+      # ── CIBIL (TransUnion) ───────────────────────────────────────────────────
+      CIBIL_MEMBER_ID: ${CIBIL_MEMBER_ID:-}
+      CIBIL_SECRET_KEY: ${CIBIL_SECRET_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

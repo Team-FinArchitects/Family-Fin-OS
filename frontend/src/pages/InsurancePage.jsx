@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { insuranceApi, membersApi } from '../api/client'
+import { insuranceApi, membersApi, digilockerApi } from '../api/client'
 import { useApp } from '../context/AppContext'
 import MemberTabs from '../components/MemberTabs'
+import MemberBanner from '../components/MemberBanner'
 import StatCard from '../components/StatCard'
+import MV from '../components/MV'
 import Modal from '../components/Modal'
 import { fmtLakh, fmtNum } from '../utils/format'
 
@@ -51,6 +53,12 @@ export default function InsurancePage() {
   const [modal, setModal] = useState(false)
   const [form, setForm] = useState(BLANK_FORM)
   const [loading, setLoading] = useState(false)
+
+  // DigiLocker states
+  const [dlLoading, setDlLoading] = useState(false)
+  const [dlModal, setDlModal] = useState(false)
+  const [dlPolicies, setDlPolicies] = useState([])
+  const [dlConnected, setDlConnected] = useState(false)
 
   useEffect(() => {
     membersApi.list().then(r => {
@@ -103,6 +111,49 @@ export default function InsurancePage() {
     showToast('Policy removed.', 'success')
   }
 
+  // ─── DigiLocker ────────────────────────────────────────────────────────────
+  async function handleDigiLockerConnect() {
+    setDlLoading(true)
+    try {
+      // Get auth URL (in production: open this URL in a popup/redirect)
+      await digilockerApi.getAuthUrl()
+      showToast('DigiLocker OAuth initiated. Simulating consent…', 'success')
+
+      // Simulate consent grant + document fetch
+      await new Promise(r => setTimeout(r, 1800))
+      const { data } = await digilockerApi.fetchDocuments()
+      setDlPolicies(data.insurance_policies)
+      setDlConnected(true)
+      setDlModal(true)
+      showToast(`Found ${data.insurance_policies.length} insurance policies in DigiLocker! 🔐`, 'success')
+    } catch {
+      showToast('Failed to connect DigiLocker.', 'error')
+    } finally {
+      setDlLoading(false)
+    }
+  }
+
+  async function importDlPolicy(p) {
+    if (!members.length) return
+    try {
+      await insuranceApi.add({
+        member_id: parseInt(members[0].id),
+        name: p.name,
+        policy_type: p.policy_type,
+        insurer: p.insurer,
+        policy_number: p.policy_number || null,
+        sum_assured: p.sum_assured || 0,
+        annual_premium: p.annual_premium || 0,
+        premium_due_date: null,
+      })
+      loadPolicies()
+      insuranceApi.summary().then(r => setSummary(r.data))
+      showToast(`"${p.name}" imported! 🛡️`, 'success')
+    } catch {
+      showToast('Failed to import policy.', 'error')
+    }
+  }
+
   const termCover = summary.term_cover || 0
   const healthCover = summary.health_cover || 0
   const totalPrem = summary.total_premium || 0
@@ -111,12 +162,45 @@ export default function InsurancePage() {
   return (
     <div className="page">
       <MemberTabs members={members} />
+      <MemberBanner members={members} />
 
       <div className="stats-row">
-        <StatCard label="Total Term Cover" value={fmtLakh(termCover)} change={`${policyCount} policies`} icon="🛡️" color="var(--accent)" changeClass="neutral" />
-        <StatCard label="Total Health Cover" value={fmtLakh(healthCover)} change="Health floater" icon="🏥" color="var(--green)" changeClass="neutral" />
-        <StatCard label="Annual Premium" value={fmtLakh(totalPrem)} change="Total outflow/year" icon="💳" color="var(--gold)" changeClass="neutral" />
-        <StatCard label="Active Policies" value={policyCount} change="Across family" icon="📋" color="var(--purple)" changeClass="neutral" />
+        <StatCard label="Term Cover"       value={<MV>{fmtLakh(termCover)}</MV>}   change={`${policyCount} policies`}  icon="🛡️" color="var(--green)"  changeClass="neutral" />
+        <StatCard label="Health Cover"     value={<MV>{fmtLakh(healthCover)}</MV>} change="Health floater"             icon="❤️"  color="var(--teal)"   changeClass="neutral" />
+        <StatCard label="Premiums / Year"  value={<MV>{fmtLakh(totalPrem)}</MV>}   change="Total outflow/year"         icon="💸"  color="var(--gold)"   changeClass="neutral" />
+        <StatCard label="Active Policies"  value={policyCount}                      change="Across family"              icon="📋"  color="var(--purple)" changeClass="neutral" />
+      </div>
+
+      {/* DigiLocker Banner */}
+      <div style={{
+        background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(8,145,178,0.08))',
+        border: '1px solid rgba(124,58,237,0.25)',
+        borderRadius: 'var(--r)', padding: '16px 20px',
+        display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16,
+      }}>
+        <div style={{ fontSize: 28, flexShrink: 0 }}>🔐</div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>DigiLocker — Fetch Insurance Policies</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 3 }}>
+            Auto-import your insurance policy documents stored in DigiLocker (Govt of India). LIC, Star Health, HDFC Life and more.
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+          {dlConnected ? (
+            <button className="btn btn-ghost btn-sm" onClick={() => setDlModal(true)}>
+              View {dlPolicies.length} found →
+            </button>
+          ) : (
+            <button className="btn btn-sm" style={{
+              background: 'rgba(124,58,237,0.2)', color: 'var(--purple-lt)',
+              border: '1px solid rgba(124,58,237,0.3)', borderRadius: 8,
+              padding: '8px 16px', cursor: 'pointer', fontFamily: 'Outfit, sans-serif',
+              fontWeight: 500,
+            }} onClick={handleDigiLockerConnect} disabled={dlLoading}>
+              {dlLoading ? '⏳ Connecting…' : '🔗 Connect DigiLocker'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="sec-hd">
@@ -133,6 +217,43 @@ export default function InsurancePage() {
         ? <div className="empty-state"><div className="empty-icon">🛡️</div><p>No policies yet. Add your first insurance policy.</p></div>
         : policies.map(p => <PolicyCard key={p.id} policy={p} onRemove={removePolicy} />)
       }
+
+      {/* DigiLocker Import Modal */}
+      <Modal open={dlModal} onClose={() => setDlModal(false)} title="DigiLocker — Insurance Policies">
+        <div style={{ marginBottom: 12, fontSize: 13, color: 'var(--text2)' }}>
+          Found <strong style={{ color: 'var(--text)' }}>{dlPolicies.length} insurance documents</strong> in your DigiLocker. Select policies to import.
+        </div>
+        {dlPolicies.map((p, i) => (
+          <div key={i} style={{
+            background: 'var(--surface2)', border: '1px solid var(--border)',
+            borderRadius: 8, padding: '12px 14px', marginBottom: 8,
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
+          }}>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>{p.name}</div>
+              <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 3 }}>
+                {p.insurer} · {p.policy_type} · {p.policy_number}
+              </div>
+              {p.sum_assured > 0 && (
+                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                  Cover: ₹{(p.sum_assured / 100000).toFixed(0)}L · Premium: ₹{p.annual_premium?.toLocaleString('en-IN')}/yr
+                </div>
+              )}
+            </div>
+            <button className="btn btn-blue btn-sm" style={{ flexShrink: 0 }}
+              onClick={() => importDlPolicy(p)}>
+              Import
+            </button>
+          </div>
+        ))}
+        <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+          <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setDlModal(false)}>Close</button>
+          <button className="btn btn-blue" style={{ flex: 1 }}
+            onClick={() => { dlPolicies.forEach(p => importDlPolicy(p)); setDlModal(false) }}>
+            Import All
+          </button>
+        </div>
+      </Modal>
 
       {/* Add Policy Modal */}
       <Modal open={modal} onClose={() => setModal(false)} title="Add Insurance Policy">
@@ -230,8 +351,8 @@ function PolicyCard({ policy: p, onRemove }) {
         </div>
       </div>
       <div className="pol-right">
-        <div className="pol-cov">₹{(p.sum_assured / 100000).toFixed(0)} L</div>
-        <div className="pol-due">Premium: {fmtNum(p.annual_premium)}/yr</div>
+        <div className="pol-cov"><MV>₹{(p.sum_assured / 100000).toFixed(0)} L</MV></div>
+        <div className="pol-due">Premium: <MV>{fmtNum(p.annual_premium)}</MV>/yr</div>
         {p.premium_due_date && <div className="pol-due">Due: {p.premium_due_date}</div>}
       </div>
       <button className="asset-edit" onClick={() => onRemove(p.id)} title="Remove">🗑</button>

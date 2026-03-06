@@ -1,256 +1,288 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
-import { authApi } from '../api/client'
-import { initials } from '../utils/format'
-import { shareApi } from '../api/client'
 
-const SHARE_OPTIONS = [
-  { key: 'MF Portfolios', desc: 'All mutual fund holdings' },
-  { key: 'Insurance Policies', desc: 'All policy details & coverage' },
-  { key: 'Net Worth', desc: 'Assets and liabilities breakdown' },
-  { key: 'Tax Harvesting', desc: 'LTCG/STCG analysis report' },
-  { key: 'Bank Accounts', desc: 'Balance and statements' },
-  { key: 'Stocks & Demat', desc: 'Equity holdings' },
-]
+const AVATAR_COLORS = ['#2563eb','#0891b2','#7c3aed','#059669','#d97706','#dc2626','#0e7490','#6d28d9']
 
-function validatePAN(pan) {
-  return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan.toUpperCase())
+const DEFAULT_PROFILES = {
+  neha: {
+    name: 'Neha Gupta', role: 'Primary Account Holder', phone: '+91 98765 43210',
+    email: 'neha.gupta@gmail.com', pan: 'ABCPG1234F', aadhaar: '••••-••••-3456',
+    dob: '1988-03-15', gender: 'Female', address: '42, Shivaji Park, Dadar',
+    city: 'Mumbai', state: 'Maharashtra', pincode: '400028',
+    employer: 'TCS Limited', designation: 'Senior Manager',
+    income: '18,00,000', risk: 'Moderate', investmentGoal: 'Children education + retirement corpus by 2040',
+    nominee: 'Gunvant Gupta', nomineeRel: 'Spouse', nomineeDob: '1985-07-22',
+    notes: '', color: '#2563eb',
+  },
+  gunvant: {
+    name: 'Gunvant Gupta', role: 'Spouse', phone: '+91 87654 32109',
+    email: 'gunvant.gupta@gmail.com', pan: 'BCDGH5678K', aadhaar: '••••-••••-7890',
+    dob: '1985-07-22', gender: 'Male', address: '42, Shivaji Park, Dadar',
+    city: 'Mumbai', state: 'Maharashtra', pincode: '400028',
+    employer: 'Self-Employed', designation: 'Business Owner',
+    income: '12,00,000', risk: 'Aggressive', investmentGoal: 'Business expansion + real estate',
+    nominee: 'Neha Gupta', nomineeRel: 'Spouse', nomineeDob: '1988-03-15',
+    notes: '', color: '#0891b2',
+  },
+  ravi: {
+    name: 'Ravi Gupta', role: 'Child / Dependent', phone: '+91 76543 21098',
+    email: 'ravi.gupta@gmail.com', pan: 'CDEHI9012P', aadhaar: '••••-••••-2345',
+    dob: '2012-11-05', gender: 'Male', address: '42, Shivaji Park, Dadar',
+    city: 'Mumbai', state: 'Maharashtra', pincode: '400028',
+    employer: 'Student', designation: 'Class 10',
+    income: '0', risk: 'Conservative', investmentGoal: 'Education fund maturity 2028',
+    nominee: 'Neha Gupta', nomineeRel: 'Mother', nomineeDob: '1988-03-15',
+    notes: 'Minor — guardian is Neha Gupta', color: '#7c3aed',
+  },
+}
+
+function formatDate(d) {
+  if (!d || d.includes('•')) return d
+  const dt = new Date(d)
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 export default function ProfilePage() {
-  const { user, login, showToast } = useApp()
+  const { showToast } = useApp()
+  const [activeTab, setActiveTab] = useState('neha')
+  const [profiles, setProfiles] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('familyfinos_profiles')) || DEFAULT_PROFILES } catch { return DEFAULT_PROFILES }
+  })
+  const [drawer, setDrawer] = useState(null) // null | 'personal' | 'kyc' | 'financial' | 'nominee' | 'avatar'
+  const [form, setForm] = useState({})
 
-  // Profile edit state
-  const [editing, setEditing] = useState(false)
-  const [editName, setEditName] = useState(user?.full_name || '')
-  const [editPAN, setEditPAN] = useState(user?.pan || '')
-  const [panErr, setPanErr] = useState('')
-  const [curPw, setCurPw] = useState('')
-  const [newPw, setNewPw] = useState('')
-  const [saving, setSaving] = useState(false)
+  const p = profiles[activeTab]
 
-  // Share-link state
-  const [perms, setPerms] = useState(['MF Portfolios', 'Insurance Policies', 'Tax Harvesting'])
-  const [shareLink, setShareLink] = useState('')
-  const [linkLoading, setLinkLoading] = useState(false)
-
-  function togglePerm(key) {
-    setPerms(p => p.includes(key) ? p.filter(k => k !== key) : [...p, key])
+  function openDrawer(section) {
+    setForm({ ...profiles[activeTab] })
+    setDrawer(section)
   }
 
-  async function handleSaveProfile(e) {
-    e.preventDefault()
-    const panVal = editPAN.trim().toUpperCase()
-    if (panVal && !validatePAN(panVal)) {
-      setPanErr('PAN format: 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)')
-      return
-    }
-    setPanErr('')
-    if (newPw && newPw.length < 8) {
-      showToast('New password must be at least 8 characters.', 'error'); return
-    }
+  function closeDrawer() { setDrawer(null) }
 
-    setSaving(true)
-    try {
-      const payload = {}
-      if (editName.trim()) payload.full_name = editName.trim()
-      if (panVal) payload.pan = panVal
-      if (newPw) {
-        if (!curPw) { showToast('Enter your current password to change it.', 'error'); setSaving(false); return }
-        payload.current_password = curPw
-        payload.new_password = newPw
-      }
-
-      const { data } = await authApi.updateProfile(payload)
-      // Update local user in context (re-login keeps token, updates user obj)
-      const token = localStorage.getItem('token')
-      login(data, token)
-      showToast('Profile updated! ✓', 'success')
-      setEditing(false)
-      setCurPw(''); setNewPw('')
-    } catch (err) {
-      showToast(err.response?.data?.detail || 'Update failed.', 'error')
-    } finally {
-      setSaving(false)
-    }
+  function saveProfile() {
+    const updated = { ...profiles, [activeTab]: { ...profiles[activeTab], ...form } }
+    setProfiles(updated)
+    localStorage.setItem('familyfinos_profiles', JSON.stringify(updated))
+    closeDrawer()
+    showToast('Profile saved successfully', 'success')
   }
 
-  async function generateLink() {
-    if (perms.length === 0) { showToast('Select at least one data category to share.', 'error'); return }
-    setLinkLoading(true)
-    try {
-      const { data } = await shareApi.generate({ permissions: perms })
-      setShareLink(data.url)
-      showToast('Shareable link generated! 🔗', 'success')
-    } catch (err) {
-      showToast('Failed to generate link.', 'error')
-    } finally {
-      setLinkLoading(false)
-    }
-  }
+  function set(key) { return e => setForm(f => ({ ...f, [key]: e.target.value })) }
 
-  function copyLink() {
-    navigator.clipboard.writeText(shareLink)
-    showToast('Link copied to clipboard!', 'success')
-  }
-
-  const av = user ? initials(user.full_name) : '?'
+  const TABS = [
+    { id: 'neha',    label: 'Neha' },
+    { id: 'gunvant', label: 'Gunvant' },
+    { id: 'ravi',    label: 'Ravi' },
+  ]
 
   return (
     <div className="page">
-      <div className="grid-2">
-        {/* Profile Card */}
-        <div className="card">
-          <div className="card-hd">
-            <div className="card-title">My Profile</div>
-            {!editing && (
-              <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(true); setEditName(user?.full_name || ''); setEditPAN(user?.pan || '') }}>
-                ✏️ Edit
-              </button>
-            )}
+      {/* Profile member tabs */}
+      <div className="profile-member-tabs">
+        {TABS.map(t => (
+          <div key={t.id} className={`pm-tab${activeTab === t.id ? ' active' : ''}`} onClick={() => setActiveTab(t.id)}>
+            <div className="pm-av" style={{ background: profiles[t.id].color }}>{profiles[t.id].name[0]}</div>
+            <span className="pm-name">{t.label}</span>
           </div>
+        ))}
+      </div>
 
-          {/* Avatar */}
-          <div style={{ textAlign: 'center', padding: '10px 0 20px' }}>
-            <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent), var(--purple))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 700, margin: '0 auto 12px', color: '#fff' }}>
-              {av}
-            </div>
-            <div style={{ fontSize: 18, fontWeight: 600 }}>{user?.full_name}</div>
-            <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>{user?.email}</div>
-            <div style={{ marginTop: 8, display: 'flex', gap: 6, justifyContent: 'center' }}>
-              <span className="tag tag-blue">Family Admin</span>
-              {user?.pan && <span className="tag tag-teal">PAN ✓</span>}
-            </div>
+      {/* Profile hero */}
+      <div className="profile-hero" style={{ borderColor: p.color + '44' }}>
+        <div className="profile-avatar-wrap">
+          <div className="profile-avatar" style={{ background: `linear-gradient(135deg,${p.color},${p.color}bb)` }}>
+            {p.name[0]}
           </div>
-
-          {!editing ? (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-              {[
-                ['🏠 Family Name', user?.family_name],
-                ['📧 Email', user?.email],
-                ['🪪 PAN', user?.pan || <span style={{ color: 'var(--text3)', fontSize: 12 }}>Not added — click Edit to add</span>],
-              ].map(([label, val]) => (
-                <div key={label} className="toggle-row">
-                  <div className="toggle-info">
-                    <div className="t-name">{label}</div>
-                    <div className="t-desc">{val}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <form onSubmit={handleSaveProfile} style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-              <div className="form-group">
-                <label>Full Name</label>
-                <div className="input-wrap">
-                  <span className="input-icon">👤</span>
-                  <input type="text" value={editName} onChange={e => setEditName(e.target.value)} placeholder="Your full name" />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>PAN Number <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></label>
-                <div className="input-wrap">
-                  <span className="input-icon">🪪</span>
-                  <input type="text" maxLength={10} value={editPAN}
-                    placeholder="ABCDE1234F"
-                    className={panErr ? 'err' : ''}
-                    onChange={e => { setEditPAN(e.target.value.toUpperCase()); setPanErr('') }} />
-                </div>
-                {panErr && <div className="form-err show">{panErr}</div>}
-                <div className="form-hint">Required to unlock password-protected CAS PDFs</div>
-              </div>
-
-              <div style={{ background: 'var(--surface2)', borderRadius: 8, padding: '12px 16px', marginBottom: 16, border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 10 }}>CHANGE PASSWORD (optional)</div>
-                <div className="form-group" style={{ marginBottom: 10 }}>
-                  <div className="input-wrap">
-                    <span className="input-icon">🔒</span>
-                    <input type="password" placeholder="Current password" value={curPw} onChange={e => setCurPw(e.target.value)} />
-                  </div>
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <div className="input-wrap">
-                    <span className="input-icon">🔑</span>
-                    <input type="password" placeholder="New password (min 8 chars)" value={newPw} onChange={e => setNewPw(e.target.value)} />
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="submit" className="btn btn-blue" style={{ flex: 1 }} disabled={saving}>
-                  {saving ? 'Saving…' : '✓ Save Changes'}
-                </button>
-                <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setEditing(false)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
+          <div className="profile-avatar-edit" onClick={() => openDrawer('avatar')} title="Change avatar">✏</div>
         </div>
-
-        {/* Share with Advisor */}
-        <div className="card">
-          <div className="card-hd">
-            <div>
-              <div className="card-title">Share with Advisor</div>
-              <div className="card-sub">Control what your financial advisor can see</div>
-            </div>
-            <button className="btn btn-teal btn-sm" onClick={generateLink} disabled={linkLoading}>
-              {linkLoading ? 'Generating…' : 'Generate Link'}
-            </button>
+        <div className="profile-info">
+          <div className="profile-name">{p.name}</div>
+          <div className="profile-role">{p.role} &nbsp;·&nbsp; {p.phone}</div>
+          <div className="profile-tags">
+            <span className="tag" style={{ background: p.color + '22', color: p.color }}>PAN: {p.pan}</span>
+            <span className="tag tag-teal">Risk: {p.risk}</span>
+            <span className="tag tag-gold">Income: ₹{p.income}/yr</span>
           </div>
-
-          {SHARE_OPTIONS.map(opt => (
-            <div key={opt.key} className="toggle-row">
-              <div className="toggle-info">
-                <div className="t-name">{opt.key}</div>
-                <div className="t-desc">{opt.desc}</div>
-              </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={perms.includes(opt.key)}
-                  onChange={() => togglePerm(opt.key)}
-                />
-                <div className="sw-track" />
-              </label>
-            </div>
-          ))}
-
-          {shareLink && (
-            <div style={{ marginTop: 14 }}>
-              <div className="share-link-box" onClick={copyLink} style={{ cursor: 'pointer' }} title="Click to copy">
-                {shareLink}
-              </div>
-              <p style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
-                Link valid for 7 days · Read-only access · Click to copy
-              </p>
-            </div>
-          )}
+        </div>
+        <div className="profile-hero-actions">
+          <button className="btn btn-blue btn-sm" onClick={() => openDrawer('personal')}>✏ Edit Profile</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('financial')}>Financial Details</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('nominee')}>Nominee Details</button>
         </div>
       </div>
 
-      {/* About FamilyFinOs */}
-      <div className="card">
-        <div className="card-hd">
-          <div className="card-title">About FamilyFinOs</div>
+      {/* Profile detail grid */}
+      <div className="profile-grid">
+        {/* Personal */}
+        <div className="profile-section">
+          <div className="profile-section-title">
+            Personal Information
+            <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('personal')}>✏ Edit</button>
+          </div>
+          <div className="profile-field"><div className="pf-label">Full Name</div><div className="pf-value">{p.name}</div></div>
+          <div className="profile-field"><div className="pf-label">Date of Birth</div><div className="pf-value">{formatDate(p.dob)}</div></div>
+          <div className="profile-field"><div className="pf-label">Gender</div><div className="pf-value">{p.gender}</div></div>
+          <div className="profile-field"><div className="pf-label">Mobile</div><div className="pf-value">{p.phone}</div></div>
+          <div className="profile-field"><div className="pf-label">Email</div><div className="pf-value muted">{p.email}</div></div>
+          <div className="profile-field"><div className="pf-label">Address</div><div className="pf-value muted">{p.address}</div></div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
-          {[
-            { icon: '🔒', title: 'Bank-grade Security', desc: 'JWT auth, bcrypt passwords, no plain-text credentials stored' },
-            { icon: '🤖', title: 'Claude AI Powered', desc: 'Tax harvesting, portfolio insights via Anthropic Claude' },
-            { icon: '📊', title: 'Complete Net Worth', desc: 'MF, stocks, gold, property, FD, EPF/NPS in one view' },
-            { icon: '🔗', title: 'Future Integrations', desc: 'EPFO, Account Aggregator, NPS, DigiLocker coming soon' },
-            { icon: '🌾', title: 'Tax Harvesting', desc: 'Per-member LTCG/STCG analysis with AI recommendations' },
-            { icon: '👨‍👩‍👧', title: 'Family-first Design', desc: 'Track finances for entire family with member-wise views' },
-          ].map(item => (
-            <div key={item.title} style={{ padding: 16, background: 'var(--surface2)', borderRadius: 8, border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 24, marginBottom: 8 }}>{item.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{item.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{item.desc}</div>
-            </div>
-          ))}
+
+        {/* KYC */}
+        <div className="profile-section">
+          <div className="profile-section-title">
+            KYC & Identity
+            <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('kyc')}>✏ Edit</button>
+          </div>
+          <div className="profile-field"><div className="pf-label">PAN Number</div><div className="pf-value">{p.pan}</div></div>
+          <div className="profile-field"><div className="pf-label">Aadhaar (masked)</div><div className="pf-value">{p.aadhaar}</div></div>
+          <div className="profile-field"><div className="pf-label">City</div><div className="pf-value">{p.city}</div></div>
+          <div className="profile-field"><div className="pf-label">State</div><div className="pf-value">{p.state}</div></div>
+          <div className="profile-field"><div className="pf-label">Pincode</div><div className="pf-value">{p.pincode}</div></div>
+        </div>
+
+        {/* Financial */}
+        <div className="profile-section">
+          <div className="profile-section-title">
+            Financial Profile
+            <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('financial')}>✏ Edit</button>
+          </div>
+          <div className="profile-field"><div className="pf-label">Employer</div><div className="pf-value">{p.employer}</div></div>
+          <div className="profile-field"><div className="pf-label">Designation</div><div className="pf-value muted">{p.designation}</div></div>
+          <div className="profile-field"><div className="pf-label">Annual Income</div><div className="pf-value">₹{p.income}</div></div>
+          <div className="profile-field"><div className="pf-label">Risk Appetite</div><div className="pf-value"><span className="tag tag-teal">{p.risk}</span></div></div>
+          <div className="profile-field"><div className="pf-label">Investment Goals</div><div className="pf-value muted">{p.investmentGoal}</div></div>
+        </div>
+
+        {/* Nominee */}
+        <div className="profile-section">
+          <div className="profile-section-title">
+            Nominee Details
+            <button className="btn btn-ghost btn-sm" onClick={() => openDrawer('nominee')}>✏ Edit</button>
+          </div>
+          <div className="profile-field"><div className="pf-label">Nominee Name</div><div className="pf-value">{p.nominee}</div></div>
+          <div className="profile-field"><div className="pf-label">Relationship</div><div className="pf-value">{p.nomineeRel}</div></div>
+          <div className="profile-field"><div className="pf-label">Nominee DOB</div><div className="pf-value muted">{formatDate(p.nomineeDob)}</div></div>
+          <div className="profile-field"><div className="pf-label">Notes</div><div className="pf-value muted">{p.notes || '—'}</div></div>
+        </div>
+      </div>
+
+      {/* Drawer overlay */}
+      <div className={`drawer-overlay${drawer ? ' open' : ''}`} onClick={closeDrawer} />
+
+      {/* Edit drawer */}
+      <div className={`drawer${drawer ? ' open' : ''}`}>
+        <div className="drawer-hd">
+          <div className="drawer-title">
+            {{ avatar: 'Change Avatar', personal: 'Edit Personal Info', kyc: 'Edit KYC & Address', financial: 'Edit Financial Profile', nominee: 'Edit Nominee Details' }[drawer] || 'Edit Profile'}
+          </div>
+          <button className="drawer-close" onClick={closeDrawer}>✕</button>
+        </div>
+
+        <div className="drawer-body">
+          {drawer === 'avatar' && (
+            <>
+              <div className="avatar-picker">
+                <div className="avatar-preview" style={{ background: `linear-gradient(135deg,${form.color},${form.color}bb)` }}>{p.name[0]}</div>
+                <div>
+                  <div style={{ fontSize: '12px', color: 'var(--text2)', marginBottom: '8px' }}>Pick avatar colour</div>
+                  <div className="avatar-color-row">
+                    {AVATAR_COLORS.map(c => (
+                      <div key={c} className={`color-dot${form.color === c ? ' selected' : ''}`} style={{ background: c }} onClick={() => setForm(f => ({ ...f, color: c }))} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Display Name</label>
+                <input className="form-input" value={form.name || ''} onChange={set('name')} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Role / Title</label>
+                <input className="form-input" value={form.role || ''} onChange={set('role')} />
+              </div>
+            </>
+          )}
+
+          {drawer === 'personal' && (
+            <>
+              <div className="form-section-label">Basic Info</div>
+              <div className="form-group"><label className="form-label">Full Name</label><input className="form-input" value={form.name || ''} onChange={set('name')} /></div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Date of Birth</label><input className="form-input" type="date" value={form.dob || ''} onChange={set('dob')} /></div>
+                <div className="form-group"><label className="form-label">Gender</label>
+                  <select className="form-select" value={form.gender || ''} onChange={set('gender')}>
+                    <option>Male</option><option>Female</option><option>Other</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-section-label">Contact</div>
+              <div className="form-group"><label className="form-label">Mobile Number</label><input className="form-input" value={form.phone || ''} onChange={set('phone')} /></div>
+              <div className="form-group"><label className="form-label">Email Address</label><input className="form-input" type="email" value={form.email || ''} onChange={set('email')} /></div>
+              <div className="form-section-label">Address</div>
+              <div className="form-group"><label className="form-label">Street Address</label><input className="form-input" value={form.address || ''} onChange={set('address')} /></div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">City</label><input className="form-input" value={form.city || ''} onChange={set('city')} /></div>
+                <div className="form-group"><label className="form-label">Pincode</label><input className="form-input" value={form.pincode || ''} onChange={set('pincode')} /></div>
+              </div>
+              <div className="form-group"><label className="form-label">State</label>
+                <select className="form-select" value={form.state || ''} onChange={set('state')}>
+                  {['Maharashtra','Gujarat','Karnataka','Tamil Nadu','Delhi','Rajasthan','West Bengal','Uttar Pradesh','Telangana','Kerala'].map(s => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+            </>
+          )}
+
+          {drawer === 'kyc' && (
+            <>
+              <div className="form-section-label">Identity Documents</div>
+              <div className="form-group"><label className="form-label">PAN Number</label><input className="form-input" value={form.pan || ''} onChange={set('pan')} placeholder="ABCDE1234F" maxLength={10} style={{ textTransform: 'uppercase' }} /></div>
+              <div className="form-group"><label className="form-label">Aadhaar (last 4 digits only stored)</label><input className="form-input" value={form.aadhaar || ''} onChange={set('aadhaar')} placeholder="Enter 12-digit Aadhaar" /></div>
+              <div style={{ background: 'rgba(217,119,6,0.15)', border: '1px solid var(--gold)', borderRadius: '8px', padding: '10px 13px', fontSize: '12px', color: 'var(--gold-lt)', marginTop: '4px' }}>
+                🔒 Full Aadhaar is never stored. Only the last 4 digits are saved for reference.
+              </div>
+            </>
+          )}
+
+          {drawer === 'financial' && (
+            <>
+              <div className="form-section-label">Employment</div>
+              <div className="form-group"><label className="form-label">Employer / Company</label><input className="form-input" value={form.employer || ''} onChange={set('employer')} /></div>
+              <div className="form-group"><label className="form-label">Designation / Role</label><input className="form-input" value={form.designation || ''} onChange={set('designation')} /></div>
+              <div className="form-group"><label className="form-label">Annual Income (₹)</label><input className="form-input" value={form.income || ''} onChange={set('income')} /></div>
+              <div className="form-section-label">Investment Preferences</div>
+              <div className="form-group"><label className="form-label">Risk Appetite</label>
+                <select className="form-select" value={form.risk || ''} onChange={set('risk')}>
+                  <option>Conservative</option><option>Moderate</option><option>Aggressive</option>
+                </select>
+              </div>
+              <div className="form-group"><label className="form-label">Investment Goals</label>
+                <textarea className="form-textarea" value={form.investmentGoal || ''} onChange={set('investmentGoal')} />
+              </div>
+            </>
+          )}
+
+          {drawer === 'nominee' && (
+            <>
+              <div className="form-section-label">Primary Nominee</div>
+              <div className="form-group"><label className="form-label">Nominee Full Name</label><input className="form-input" value={form.nominee || ''} onChange={set('nominee')} /></div>
+              <div className="form-group"><label className="form-label">Relationship</label>
+                <select className="form-select" value={form.nomineeRel || ''} onChange={set('nomineeRel')}>
+                  {['Spouse','Father','Mother','Son','Daughter','Brother','Sister','Guardian','Other'].map(r => <option key={r}>{r}</option>)}
+                </select>
+              </div>
+              <div className="form-group"><label className="form-label">Nominee Date of Birth</label><input className="form-input" type="date" value={form.nomineeDob || ''} onChange={set('nomineeDob')} /></div>
+              <div className="form-section-label">Additional Notes</div>
+              <div className="form-group"><label className="form-label">Notes for family / advisor</label>
+                <textarea className="form-textarea" value={form.notes || ''} onChange={set('notes')} placeholder="Any special instructions..." />
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="drawer-footer">
+          <button className="btn btn-blue" style={{ flex: 1, padding: '11px' }} onClick={saveProfile}>Save Changes</button>
+          <button className="btn btn-ghost" style={{ padding: '11px 18px' }} onClick={closeDrawer}>Cancel</button>
         </div>
       </div>
     </div>

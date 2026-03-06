@@ -59,8 +59,9 @@ class User(Base):
 
     id            = Column(Integer, primary_key=True, index=True)
     family_id     = Column(Integer, ForeignKey("families.id"), nullable=False)
-    email         = Column(String(255), unique=True, index=True, nullable=False)
-    hashed_password = Column(String(255), nullable=False)
+    email         = Column(String(255), unique=True, index=True, nullable=True)
+    mobile        = Column(String(15), unique=True, index=True, nullable=True)
+    hashed_password = Column(String(255), nullable=True)
     pan           = Column(String(10), nullable=True)
     full_name     = Column(String(200), nullable=False)
     is_admin      = Column(Boolean, default=True)
@@ -79,7 +80,8 @@ class FamilyMember(Base):
     name       = Column(String(200), nullable=False)
     relation   = Column(String(50), default="Self")
     pan        = Column(String(10), nullable=True)
-    email      = Column(String(255), nullable=True)
+    email      = Column(String(255), nullable=True)   # kept for backward compat
+    mobile     = Column(String(15), nullable=True)
     initials   = Column(String(4), nullable=False)
     color      = Column(String(10), default="#2563eb")
     created_at = Column(DateTime(timezone=True), server_default=func.now())

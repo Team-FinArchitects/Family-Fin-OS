@@ -8,8 +8,9 @@ import TaxHarvestPage from './pages/TaxHarvestPage'
 import InsurancePage from './pages/InsurancePage'
 import NetWorthPage from './pages/NetWorthPage'
 import MembersPage from './pages/MembersPage'
-import IntegrationsPage from './pages/IntegrationsPage'
 import ProfilePage from './pages/ProfilePage'
+import SharePage from './pages/SharePage'
+import DigiLockerPage from './pages/DigiLockerPage'
 import Toast from './components/Toast'
 
 function PrivateRoute({ children }) {
@@ -22,17 +23,18 @@ function AppRoutes() {
   return (
     <>
       <Routes>
-        <Route path="/login"    element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />} />
-        <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />} />
+        <Route path="/login"    element={user ? <Navigate to="/" replace /> : <AuthPage />} />
+        <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage />} />
         <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-          <Route index                 element={<DashboardPage />} />
-          <Route path="networth"       element={<NetWorthPage />} />
-          <Route path="portfolio"      element={<PortfolioPage />} />
-          <Route path="taxharvest"     element={<TaxHarvestPage />} />
-          <Route path="insurance"      element={<InsurancePage />} />
-          <Route path="members"        element={<MembersPage />} />
-          <Route path="integrations"   element={<IntegrationsPage />} />
-          <Route path="profile"        element={<ProfilePage />} />
+          <Route index             element={<DashboardPage />} />
+          <Route path="portfolio"  element={<PortfolioPage />} />
+          <Route path="taxharvest" element={<TaxHarvestPage />} />
+          <Route path="networth"   element={<NetWorthPage />} />
+          <Route path="insurance"  element={<InsurancePage />} />
+          <Route path="members"    element={<MembersPage />} />
+          <Route path="profile"    element={<ProfilePage />} />
+          <Route path="share"      element={<SharePage />} />
+          <Route path="digilocker" element={<DigiLockerPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
