@@ -20,7 +20,7 @@ export default function TopBar() {
   const location = useLocation()
 
   const title = PAGE_TITLES[location.pathname] || 'FamilyFinOS'
-  const memberLabel = selectedMember === 'all' ? 'All Members' : selectedMember.charAt(0).toUpperCase() + selectedMember.slice(1)
+  const memberLabel = selectedMember === 'all' ? 'All Members' : 'Individual View'
   const sub = `${title} · ${memberLabel}`
   const avatar = user ? initials(user.full_name) : '?'
 

@@ -12,12 +12,12 @@ import { fmtLakh, fmtCr } from '../utils/format'
 export default function DashboardPage() {
   const { selectedMember } = useApp()
   const navigate = useNavigate()
-  const [stats,   setStats]   = useState(null)
+  const [stats, setStats] = useState(null)
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    membersApi.list().then(r => setMembers(r.data)).catch(() => {})
+    membersApi.list().then(r => setMembers(r.data)).catch(() => { })
   }, [])
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function DashboardPage() {
       .finally(() => setLoading(false))
   }, [selectedMember])
 
-  const s          = stats || {}
+  const s = stats || {}
   const memberName = selectedMember === 'all'
     ? 'All Members'
     : members.find(m => String(m.id) === String(selectedMember))?.name || ''
@@ -39,36 +39,36 @@ export default function DashboardPage() {
   // Stat cards — all monetary values wrapped in <MV>
   const cardData = [
     {
-      label:  selectedMember === 'all' ? 'Family Net Worth' : `${memberName} — Net Worth`,
-      value:  <MV>{fmtCr(s.net_worth || 0)}</MV>,
+      label: selectedMember === 'all' ? 'Family Net Worth' : `${memberName} — Net Worth`,
+      value: <MV>{fmtCr(s.net_worth || 0)}</MV>,
       change: '▲ Assets − Liabilities',
-      cls:    'up',
-      icon:   '💰',
-      color:  'var(--accent)',
+      cls: 'up',
+      icon: '💰',
+      color: 'var(--accent)',
     },
     {
-      label:  'MF Holdings',
-      value:  <MV>{fmtLakh(s.mf_current || 0)}</MV>,
+      label: 'MF Holdings',
+      value: <MV>{fmtLakh(s.mf_current || 0)}</MV>,
       change: `${fmtLakh(Math.abs(s.mf_gain || 0))} ${(s.mf_gain || 0) >= 0 ? 'gain' : 'loss'}`,
-      cls:    (s.mf_gain || 0) >= 0 ? 'up' : 'dn',
-      icon:   '📈',
-      color:  'var(--teal)',
+      cls: (s.mf_gain || 0) >= 0 ? 'up' : 'dn',
+      icon: '📈',
+      color: 'var(--teal)',
     },
     {
-      label:  'Term Cover',
-      value:  <MV>{fmtCr(s.term_cover || 0)}</MV>,
+      label: 'Term Cover',
+      value: <MV>{fmtCr(s.term_cover || 0)}</MV>,
       change: `${s.policy_count || 0} policies`,
-      cls:    'neutral',
-      icon:   '🛡️',
-      color:  'var(--green)',
+      cls: 'neutral',
+      icon: '🛡️',
+      color: 'var(--green)',
     },
     {
-      label:  'Tax Saving Avail',
-      value:  <MV>{fmtLakh(s.tax_saving_available || 0)}</MV>,
+      label: 'Tax Saving Avail',
+      value: <MV>{fmtLakh(s.tax_saving_available || 0)}</MV>,
       change: '80C limit ₹1.5 L',
-      cls:    'up',
-      icon:   '📋',
-      color:  'var(--purple)',
+      cls: 'up',
+      icon: '📋',
+      color: 'var(--purple)',
     },
   ]
 
@@ -181,7 +181,7 @@ export default function DashboardPage() {
 // ── Sub-component: holdings table ─────────────────────────────────────────────
 function MFHoldingsTable({ memberId }) {
   const [holdings, setHoldings] = useState([])
-  const [loading,  setLoading]  = useState(true)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     portfolioApi.list(memberId)
@@ -243,11 +243,10 @@ function MFHoldingsTable({ memberId }) {
                 </span>
               </td>
               <td>
-                <span className={`tag ${
-                  h.xirr_approx >= 12 ? 'tag-green'
+                <span className={`tag ${h.xirr_approx >= 12 ? 'tag-green'
                     : h.xirr_approx >= 6 ? 'tag-gold'
-                    : 'tag-red'
-                }`}>
+                      : 'tag-red'
+                  }`}>
                   {h.xirr_approx.toFixed(1)}%
                 </span>
               </td>

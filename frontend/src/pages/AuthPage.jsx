@@ -1,17 +1,5 @@
 /**
  * AuthPage — Mobile OTP authentication for FamilyFinOS.
- *
- * Flow:
- *  Step 1  "phone"    — enter 10-digit Indian mobile number
- *  Step 2a "register" — NEW users: enter full name + family name
- *  Step 2b (skipped)  — existing users go straight to OTP
- *  Step 3  "otp"      — enter 6-digit OTP (with resend countdown)
- *
- * API endpoints used:
- *  POST /auth/check-mobile    → {registered, masked_name}
- *  POST /auth/register-mobile → {message, dev_otp}   (new user)
- *  POST /auth/send-otp        → {message, dev_otp}   (existing user)
- *  POST /auth/verify-otp      → {access_token, user}
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -91,8 +79,8 @@ function ResendButton({ onResend, loading }) {
   ) : (
     <button
       type="button"
-      className="btn btn-ghost"
-      style={{ width: '100%', marginTop: '8px', padding: '10px', borderRadius: '9px', fontSize: '13px' }}
+      className="btn-secondary"
+      style={{ width: '100%', marginTop: '8px', border: 'none' }}
       onClick={handleClick}
       disabled={loading}
     >
@@ -102,8 +90,8 @@ function ResendButton({ onResend, loading }) {
 }
 
 // ── Validation helpers ────────────────────────────────────────────────────────
-const MOBILE_RE  = /^[6-9]\d{9}$/
-const NAME_MIN   = 2
+const MOBILE_RE = /^[6-9]\d{9}$/
+const NAME_MIN = 2
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function AuthPage() {
@@ -111,23 +99,23 @@ export default function AuthPage() {
   const navigate = useNavigate()
 
   // step: 'phone' | 'register' | 'otp'
-  const [step, setStep]         = useState('phone')
-  const [phone, setPhone]       = useState('')
+  const [step, setStep] = useState('phone')
+  const [phone, setPhone] = useState('')
   const [fullName, setFullName] = useState('')
   const [familyName, setFamily] = useState('')
-  const [otp, setOtp]           = useState(['', '', '', '', '', ''])
-  const [devOtp, setDevOtp]     = useState(null)
-  const [loading, setLoading]   = useState(false)
+  const [otp, setOtp] = useState(['', '', '', '', '', ''])
+  const [devOtp, setDevOtp] = useState(null)
+  const [loading, setLoading] = useState(false)
 
-  const phoneRef     = useRef()
-  const nameRef      = useRef()
-  const firstOtpRef  = useRef()
+  const phoneRef = useRef()
+  const nameRef = useRef()
+  const firstOtpRef = useRef()
 
   // Auto-focus first field on step change
   useEffect(() => {
-    if (step === 'phone')    phoneRef.current?.focus()
+    if (step === 'phone') phoneRef.current?.focus()
     if (step === 'register') nameRef.current?.focus()
-    if (step === 'otp')      setTimeout(() => firstOtpRef.current?.focus(), 80)
+    if (step === 'otp') setTimeout(() => firstOtpRef.current?.focus(), 80)
   }, [step])
 
   // ── Step 1: check mobile ──────────────────────────────────────────────────
@@ -169,8 +157,8 @@ export default function AuthPage() {
     setLoading(true)
     try {
       const res = await authApi.registerMobile({
-        mobile:      phone,
-        full_name:   fullName.trim(),
+        mobile: phone,
+        full_name: fullName.trim(),
         family_name: familyName.trim(),
       })
       setDevOtp(res.data?.dev_otp || null)
@@ -254,182 +242,168 @@ export default function AuthPage() {
     ? `+91 ${phone.slice(0, 2)}****${phone.slice(-4)}`
     : ''
 
-  // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="login-page">
-      <div className="login-card">
+    <div className="auth-split-layout">
+      {/* ── LEFT HERO SIDE ── */}
+      <div className="auth-hero-side">
+        <div className="auth-hero-content">
+          <h1 className="auth-hero-title">
+            Wealth Management,<br />beautifully simplified.
+          </h1>
+          <p className="auth-hero-desc">
+            All your family's finances in one place.
+          </p>
+        </div>
 
-        {/* Logo */}
-        <div className="login-gem">F</div>
-        <h2 style={{ fontSize: '24px', marginBottom: '4px' }}>FamilyFinOS</h2>
-        <p style={{ fontSize: '13px', color: 'var(--text2)', marginBottom: '28px' }}>
-          Your family's financial operating system
-        </p>
+        {/* Floating Decorative Elements */}
+        <div className="auth-float-group">
+          <div className="float-card fc-1">
+            <div className="fc-icon">💎</div>
+            <div className="fc-line"></div>
+            <div className="fc-line short"></div>
+          </div>
+          <div className="float-card fc-2">
+            <div className="fc-icon">📈</div>
+            <div className="fc-line"></div>
+            <div className="fc-line short"></div>
+          </div>
+        </div>
+      </div>
 
-        {/* ── Step 1: Phone number ──────────────────────────────────────── */}
-        {step === 'phone' && (
-          <form onSubmit={handlePhoneContinue} noValidate>
-            <div className="phone-input-wrap">
-              <span className="phone-prefix">🇮🇳 +91</span>
-              <input
-                ref={phoneRef}
-                className="phone-input"
-                type="tel"
-                maxLength={10}
-                placeholder="Enter mobile number"
-                value={phone}
-                onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-                autoComplete="tel-national"
-              />
-            </div>
+      {/* ── RIGHT FORM SIDE ── */}
+      <div className="auth-form-side">
+        <div className="auth-form-container">
+          <div className="auth-form-header">
+            <div className="afh-icon">F</div>
+            <h2 className="afh-title">Welcome to FamilyFinOS</h2>
+            <p className="afh-sub">Your family's financial hub.</p>
+          </div>
 
-            <button
-              type="submit"
-              className="login-btn"
-              disabled={loading || phone.length < 10}
-            >
-              {loading ? 'Checking…' : 'Continue →'}
-            </button>
-
-            <div className="login-divider">or</div>
-
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ width: '100%', padding: '11px', borderRadius: '9px', fontSize: '13px' }}
-              onClick={() => showToast('Email login coming soon', 'info')}
-            >
-              📧 &nbsp;Email / PAN Login
-            </button>
-          </form>
-        )}
-
-        {/* ── Step 2: Registration (new user) ───────────────────────────── */}
-        {step === 'register' && (
-          <form onSubmit={handleRegisterAndSendOtp} noValidate>
-            <p style={{ fontSize: '13px', color: 'var(--text2)', marginBottom: '16px', lineHeight: '1.5' }}>
-              Welcome! You're new here.<br />
-              <strong>{maskedPhone}</strong> — please tell us your name.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
-              <div>
-                <label style={{ fontSize: '11px', color: 'var(--text3)', display: 'block', marginBottom: '5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Your Full Name *
-                </label>
+          {step === 'phone' && (
+            <form onSubmit={handlePhoneContinue} noValidate>
+              <div className="phone-input-wrap">
+                <span className="phone-prefix">🇮🇳 +91</span>
                 <input
-                  ref={nameRef}
+                  ref={phoneRef}
                   className="phone-input"
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  type="text"
-                  placeholder="e.g. Ramesh Sharma"
-                  value={fullName}
-                  onChange={e => setFullName(e.target.value)}
-                  autoComplete="name"
-                  maxLength={80}
+                  type="tel"
+                  maxLength={10}
+                  placeholder="Enter mobile number"
+                  value={phone}
+                  onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+                  autoComplete="tel-national"
                 />
               </div>
 
-              <div>
-                <label style={{ fontSize: '11px', color: 'var(--text3)', display: 'block', marginBottom: '5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Family Name *
-                </label>
-                <input
-                  className="phone-input"
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  type="text"
-                  placeholder="e.g. Sharma Family"
-                  value={familyName}
-                  onChange={e => setFamily(e.target.value)}
-                  autoComplete="organization"
-                  maxLength={80}
-                />
-                <p style={{ fontSize: '11px', color: 'var(--text3)', marginTop: '4px' }}>
+              <button className="btn-premium" type="submit" disabled={loading || phone.length < 10}>
+                {loading ? 'Checking…' : 'Continue →'}
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: '16px', border: 'none' }}
+                onClick={() => showToast('Email login coming soon', 'info')}
+              >
+                📧 &nbsp;Email / PAN Login
+              </button>
+            </form>
+          )}
+
+          {step === 'register' && (
+            <form onSubmit={handleRegisterAndSendOtp} noValidate>
+              <p style={{ fontSize: '14px', color: 'var(--text2)', marginBottom: '16px', lineHeight: '1.5', textAlign: 'center' }}>
+                Welcome! You're new here.<br />
+                <strong>{maskedPhone}</strong> — please tell us your name.
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
+                <div className="phone-input-wrap" style={{ marginBottom: 0 }}>
+                  <input
+                    ref={nameRef}
+                    className="phone-input"
+                    type="text"
+                    placeholder="Your Full Name (e.g. Ramesh Sharma)"
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    autoComplete="name"
+                    maxLength={80}
+                  />
+                </div>
+
+                <div className="phone-input-wrap" style={{ marginBottom: 0 }}>
+                  <input
+                    className="phone-input"
+                    type="text"
+                    placeholder="Family Name (e.g. Sharma Family)"
+                    value={familyName}
+                    onChange={e => setFamily(e.target.value)}
+                    autoComplete="organization"
+                    maxLength={80}
+                  />
+                </div>
+                <p style={{ fontSize: '11px', color: 'var(--text3)', marginTop: '2px', textAlign: 'center' }}>
                   This will be your family account name. You can change it later.
                 </p>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              className="login-btn"
-              disabled={loading || fullName.trim().length < 2 || familyName.trim().length < 2}
-            >
-              {loading ? 'Sending OTP…' : 'Send OTP →'}
-            </button>
+              <button className="btn-premium" type="submit" disabled={loading || fullName.trim().length < 2 || familyName.trim().length < 2}>
+                {loading ? 'Sending OTP…' : 'Send OTP →'}
+              </button>
 
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ width: '100%', marginTop: '10px', padding: '10px', borderRadius: '9px' }}
-              onClick={() => { setStep('phone'); setFullName(''); setFamily('') }}
-            >
-              ← Change Number
-            </button>
-          </form>
-        )}
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: '16px', border: 'none' }}
+                onClick={() => { setStep('phone'); setFullName(''); setFamily('') }}
+              >
+                ← Change Number
+              </button>
+            </form>
+          )}
 
-        {/* ── Step 3: OTP verification ──────────────────────────────────── */}
-        {step === 'otp' && (
-          <form onSubmit={handleVerify} noValidate>
-            <p style={{ fontSize: '13px', color: 'var(--text2)', marginBottom: '14px', lineHeight: '1.6' }}>
-              OTP sent to <strong>{maskedPhone}</strong>
-            </p>
+          {step === 'otp' && (
+            <form onSubmit={handleVerify} noValidate>
+              <p style={{ fontSize: '14px', color: 'var(--text2)', marginBottom: '20px', textAlign: 'center' }}>
+                We sent a 6-digit code to <strong>{maskedPhone}</strong>
+              </p>
 
-            {/* Dev mode OTP display */}
-            {devOtp && (
-              <div style={{
-                background: 'rgba(37,99,235,0.08)',
-                border: '1.5px dashed var(--accent)',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                marginBottom: '14px',
-              }}>
-                <p style={{ fontSize: '11px', color: 'var(--text3)', marginBottom: '4px', fontWeight: 600 }}>
-                  📵 SMS Unavailable — Dev Mode OTP
-                </p>
-                <p style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '6px', color: 'var(--accent)', margin: 0 }}>
-                  {devOtp}
-                </p>
-                <p style={{ fontSize: '10px', color: 'var(--text3)', marginTop: '4px' }}>
-                  Configure SMS_API_KEY (Fast2SMS) in .env to enable real SMS
-                </p>
-              </div>
-            )}
+              {devOtp && (
+                <div style={{ background: 'rgba(5,150,105,0.1)', border: '1px solid var(--accent)', borderRadius: '12px', padding: '14px', marginBottom: '24px', fontSize: '13px', color: 'var(--accent-lt)', textAlign: 'center' }}>
+                  <div style={{ marginBottom: '6px' }}>📱 SMS unavailable</div>
+                  Your OTP: <strong style={{ fontSize: '20px', letterSpacing: '4px', color: '#fff' }}>{devOtp}</strong>
+                </div>
+              )}
 
-            <OtpBoxes value={otp} onChange={setOtp} />
+              <OtpBoxes value={otp} onChange={setOtp} />
 
-            <button
-              type="submit"
-              className="login-btn"
-              style={{ marginTop: '18px' }}
-              disabled={loading || otp.join('').length < 6}
-            >
-              {loading ? 'Verifying…' : 'Verify & Enter →'}
-            </button>
+              <button className="btn-premium" type="submit" disabled={loading || otp.join('').length < 6}>
+                {loading ? 'Verifying…' : 'Verify & Enter →'}
+              </button>
 
-            <ResendButton onResend={handleResend} loading={loading} />
+              <ResendButton onResend={handleResend} loading={loading} />
 
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ width: '100%', marginTop: '6px', padding: '10px', borderRadius: '9px' }}
-              onClick={() => {
-                setStep('phone')
-                setOtp(['', '', '', '', '', ''])
-                setDevOtp(null)
-                setFullName('')
-                setFamily('')
-              }}
-            >
-              ← Change Number
-            </button>
-          </form>
-        )}
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: '6px', border: 'none' }}
+                onClick={() => {
+                  setStep('phone')
+                  setOtp(['', '', '', '', '', ''])
+                  setDevOtp(null)
+                  setFullName('')
+                  setFamily('')
+                }}
+              >
+                ← Change Number
+              </button>
+            </form>
+          )}
 
-        <p style={{ fontSize: '11px', color: 'var(--text3)', marginTop: '18px' }}>
-          🔒 &nbsp;AES-256 encrypted &nbsp;•&nbsp; Never sold &nbsp;•&nbsp; DPDPA compliant
-        </p>
+          <div className="auth-form-footer">
+            <p>End-to-End Encrypted • Bank-Grade Security</p>
+          </div>
+        </div>
       </div>
     </div>
   )

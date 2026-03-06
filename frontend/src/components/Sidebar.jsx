@@ -1,22 +1,29 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { HomeIcon, TrendingUpIcon, ScissorsIcon, WalletIcon, ShieldIcon, UsersIcon, UserIcon, LinkIcon, LockIcon, LogOutIcon, DiamondIcon } from './Icons'
 
 const NAV = [
-  { group: 'Main', items: [
-    { to: '/',           icon: '🏠', label: 'Dashboard' },
-    { to: '/portfolio',  icon: '📈', label: 'Portfolio' },
-    { to: '/taxharvest', icon: '✂️', label: 'Tax Harvesting' },
-  ]},
-  { group: 'Assets', items: [
-    { to: '/networth',   icon: '💰', label: 'Net Worth' },
-    { to: '/insurance',  icon: '🛡️', label: 'Insurance', badge: '2' },
-  ]},
-  { group: 'Account', items: [
-    { to: '/members',    icon: '👥', label: 'Members' },
-    { to: '/profile',    icon: '👤', label: 'Profile' },
-    { to: '/share',      icon: '🔗', label: 'Share & Advisors' },
-    { to: '/digilocker', icon: '🔒', label: 'DigiLocker' },
-  ]},
+  {
+    group: 'Main', items: [
+      { to: '/', icon: <HomeIcon />, label: 'Dashboard' },
+      { to: '/portfolio', icon: <TrendingUpIcon />, label: 'Portfolio' },
+      { to: '/taxharvest', icon: <ScissorsIcon />, label: 'Tax Harvesting' },
+    ]
+  },
+  {
+    group: 'Assets', items: [
+      { to: '/networth', icon: <WalletIcon />, label: 'Net Worth' },
+      { to: '/insurance', icon: <ShieldIcon />, label: 'Insurance', badge: '2' },
+    ]
+  },
+  {
+    group: 'Account', items: [
+      { to: '/members', icon: <UsersIcon />, label: 'Members' },
+      { to: '/profile', icon: <UserIcon />, label: 'Profile' },
+      { to: '/share', icon: <LinkIcon />, label: 'Share & Advisors' },
+      { to: '/digilocker', icon: <LockIcon />, label: 'DigiLocker' },
+    ]
+  },
 ]
 
 export default function Sidebar() {
@@ -32,7 +39,7 @@ export default function Sidebar() {
   return (
     <nav className="sidebar">
       <div className="sb-logo">
-        <div className="sb-logo-gem">💎</div>
+        <div className="sb-logo-gem" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}><DiamondIcon /></div>
         <div className="sb-logo-text">FamilyFinOS</div>
       </div>
 
@@ -55,8 +62,8 @@ export default function Sidebar() {
       ))}
 
       <div className="sb-footer">
-        <button className="nav-item" style={{ color: 'var(--red-lt)', width: '100%' }} onClick={handleLogout}>
-          <span className="ni">🚪</span> <span>Sign Out</span>
+        <button className="nav-item" style={{ color: 'var(--red-lt)', width: '100%', alignItems: 'center' }} onClick={handleLogout}>
+          <span className="ni" style={{ display: 'flex' }}><LogOutIcon /></span> <span>Sign Out</span>
         </button>
       </div>
     </nav>
