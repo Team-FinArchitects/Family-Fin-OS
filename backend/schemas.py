@@ -71,6 +71,24 @@ class OtpVerifyRequest(BaseModel):
     mobile: str
     otp: str
 
+    @field_validator("mobile")
+    @classmethod
+    def validate_mobile(cls, v):
+        """
+        Normalise mobile to a bare 10-digit Indian number.
+        Accepts: 9876543210 | +919876543210 | 919876543210
+        Rejects anything that doesn't reduce to [6-9]XXXXXXXXX.
+        """
+        mobile = v.strip().replace(" ", "").replace("-", "")
+        # Strip country code if present
+        if mobile.startswith("+91") and len(mobile) == 13:
+            mobile = mobile[3:]
+        elif mobile.startswith("91") and len(mobile) == 12:
+            mobile = mobile[2:]
+        if not re.match(r"^[6-9]\d{9}$", mobile):
+            raise ValueError("Enter a valid 10-digit Indian mobile number")
+        return mobile
+
     @field_validator("otp")
     @classmethod
     def validate_otp(cls, v):
@@ -82,6 +100,23 @@ class OtpVerifyRequest(BaseModel):
 class OtpSendResponse(BaseModel):
     message: str
     dev_otp: Optional[str] = None  # only set when SMS fails (dev/testing fallback)
+
+
+class CheckMobileRequest(BaseModel):
+    mobile: str
+
+    @field_validator("mobile")
+    @classmethod
+    def validate_mobile(cls, v):
+        mobile = v.strip().replace(" ", "").replace("-", "")
+        if not re.match(r"^[6-9]\d{9}$", mobile):
+            raise ValueError("Enter a valid 10-digit Indian mobile number")
+        return mobile
+
+
+class CheckMobileResponse(BaseModel):
+    registered: bool
+    masked_name: Optional[str] = None  # e.g. "Ne***" — shown on login screen
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -132,18 +167,16 @@ class UserOut(BaseModel):
 class MemberCreate(BaseModel):
     name: str
     relation: str = "Self"
-    mobile: Optional[str] = None   # used for sharing/invitation via SMS
+    mobile: str
     pan: Optional[str] = None
 
     @field_validator("mobile")
     @classmethod
     def validate_mobile(cls, v):
-        if v:
-            mobile = v.strip().replace(" ", "").replace("-", "")
-            if not re.match(r"^[6-9]\d{9}$", mobile):
-                raise ValueError("Enter a valid 10-digit Indian mobile number")
-            return mobile
-        return v
+        mobile = v.strip().replace(" ", "").replace("-", "")
+        if not re.match(r"^[6-9]\d{9}$", mobile):
+            raise ValueError("Enter a valid 10-digit Indian mobile number")
+        return mobile
 
     @field_validator("pan")
     @classmethod

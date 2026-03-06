@@ -44,6 +44,8 @@ def list_members(
     return [_member_to_out(m) for m in members]
 
 
+from services import sms
+
 @router.post("/", response_model=schemas.MemberOut, status_code=201)
 def add_member(
     payload: schemas.MemberCreate,
@@ -69,8 +71,13 @@ def add_member(
     db.add(member)
     db.commit()
     db.refresh(member)
-    return _member_to_out(member)
+    
+    # Send welcome SMS to the new member
+    family = db.query(models.Family).filter(models.Family.id == current_user.family_id).first()
+    if family and member.mobile:
+        sms.send_welcome_sms(member.mobile, member.name, family.name)
 
+    return _member_to_out(member)
 
 @router.put("/{member_id}", response_model=schemas.MemberOut)
 def update_member(

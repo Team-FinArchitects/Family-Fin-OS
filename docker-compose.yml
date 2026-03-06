@@ -40,16 +40,21 @@ services:
       ALGORITHM: ${ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
       APP_URL: ${APP_URL:-http://localhost}
       CORS_ORIGINS: "http://localhost,http://localhost:80,http://frontend"
       # ── SMS OTP ──────────────────────────────────────────────────────────────
+      # Provider priority: fast2sms → msg91 → twilio (first configured wins)
       SMS_PROVIDER: ${SMS_PROVIDER:-fast2sms}
+      # Fast2SMS
       SMS_API_KEY: ${SMS_API_KEY:-}
+      # MSG91
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
       MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID:-}
+      MSG91_SENDER_ID: ${MSG91_SENDER_ID:-FNFIOS}
+      # Twilio (FROM number must be a real Twilio number, not an Indian mobile)
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
       # ── Finvu AA (RBI Account Aggregator) ────────────────────────────────────
       FINVU_BASE_URL: ${FINVU_BASE_URL:-https://webvwap.finvu.in}
       FINVU_CLIENT_API_KEY: ${FINVU_CLIENT_API_KEY:-}

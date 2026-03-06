@@ -3,25 +3,25 @@ import { useApp } from '../context/AppContext'
 import { initials } from '../utils/format'
 
 const PAGE_TITLES = {
-  '/':           'Family Dashboard',
-  '/portfolio':  'Portfolio',
+  '/': 'Family Dashboard',
+  '/portfolio': 'Portfolio',
   '/taxharvest': 'Tax Harvesting',
-  '/networth':   'Net Worth',
-  '/insurance':  'Insurance',
-  '/members':    'Members',
-  '/profile':    'Profile',
-  '/share':      'Share & Advisors',
+  '/networth': 'Net Worth',
+  '/insurance': 'Insurance',
+  '/members': 'Members',
+  '/profile': 'Profile',
+  '/share': 'Share & Advisors',
   '/digilocker': 'DigiLocker',
 }
 
 export default function TopBar() {
-  const { user, fy, setFy, masked, toggleMask, selectedMember } = useApp()
-  const navigate  = useNavigate()
-  const location  = useLocation()
+  const { user, fy, setFy, masked, toggleMask, selectedMember, theme, toggleTheme } = useApp()
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const title  = PAGE_TITLES[location.pathname] || 'FamilyFinOS'
+  const title = PAGE_TITLES[location.pathname] || 'FamilyFinOS'
   const memberLabel = selectedMember === 'all' ? 'All Members' : selectedMember.charAt(0).toUpperCase() + selectedMember.slice(1)
-  const sub    = `${title} · ${memberLabel}`
+  const sub = `${title} · ${memberLabel}`
   const avatar = user ? initials(user.full_name) : '?'
 
   return (
@@ -41,8 +41,15 @@ export default function TopBar() {
           onClick={toggleMask}
           title={masked ? 'Show values' : 'Hide values'}
         >
-          <span style={{fontSize:'14px'}}>{masked ? '🙈' : '👁'}</span>
+          <span style={{ fontSize: '14px' }}>{masked ? '🙈' : '👁'}</span>
           <span>{masked ? 'Show' : 'Hide'}</span>
+        </button>
+        <button
+          className="mask-btn"
+          onClick={toggleTheme}
+          title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+        >
+          <span style={{ fontSize: '14px' }}>{theme === 'light' ? '🌙' : '☀️'}</span>
         </button>
         <div className="avatar-ring" onClick={() => navigate('/profile')} title="View Profile">
           {avatar}

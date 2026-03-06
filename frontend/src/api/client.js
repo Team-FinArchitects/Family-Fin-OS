@@ -34,6 +34,7 @@ export const authApi = {
   updateProfile: (data) => api.patch('/auth/profile', data),
 
   // Mobile OTP auth
+  checkMobile: (mobile) => api.post('/auth/check-mobile', { mobile }),
   registerMobile: (data) => api.post('/auth/register-mobile', data),
   sendOtp: (mobile) => api.post('/auth/send-otp', { mobile }),
   verifyOtp: (mobile, otp) => api.post('/auth/verify-otp', { mobile, otp }),

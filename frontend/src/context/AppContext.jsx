@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useRef } from 'react'
+import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
 
 const AppContext = createContext(null)
 
@@ -9,7 +9,7 @@ export function AppProvider({ children }) {
   const [fy, setFy] = useState(() => {
     const today = new Date()
     const month = today.getMonth()
-    const year  = today.getFullYear()
+    const year = today.getFullYear()
     if (month < 3) return `${year - 1}-${String(year).slice(-2)}`
     return `${year}-${String(year + 1).slice(-2)}`
   })
@@ -17,6 +17,23 @@ export function AppProvider({ children }) {
   const [masked, setMasked] = useState(false)
   const [toast, setToast] = useState({ msg: '', type: 'success', show: false })
   const toastTimer = useRef(null)
+
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem('theme') || 'dark'
+  })
+
+  useEffect(() => {
+    localStorage.setItem('theme', theme)
+    if (theme === 'light') {
+      document.documentElement.classList.add('light')
+    } else {
+      document.documentElement.classList.remove('light')
+    }
+  }, [theme])
+
+  const toggleTheme = useCallback(() => {
+    setTheme(t => t === 'light' ? 'dark' : 'light')
+  }, [])
 
   const login = useCallback((userData, token) => {
     localStorage.setItem('token', token)
@@ -47,6 +64,7 @@ export function AppProvider({ children }) {
       selectedMember, setSelectedMember,
       masked, toggleMask,
       toast, showToast,
+      theme, toggleTheme,
     }}>
       {children}
     </AppContext.Provider>

@@ -8,6 +8,21 @@ from database import Base
 import enum
 
 
+# ─── OTP VERIFICATION ─────────────────────────────────────────────────────────
+# Replaces the old in-memory _otp_store dict in routers/auth.py.
+# One row per mobile number. Upserted on every OTP send.
+#
+# Columns:
+#   mobile           – unique 10-digit Indian mobile (index)
+#   otp_hash         – SHA-256(SECRET_KEY:OTP) — never store plain OTP
+#   expires_at       – UTC expiry (5 minutes from creation)
+#   failed_attempts  – wrong guesses against the current OTP
+#   request_count    – OTPs sent inside the current rate-limit window
+#   window_start     – start of the current rate-limit window (UTC)
+#   pending_data     – JSON {full_name, family_name} for new-user registration
+#                      NULL for existing users
+
+
 class PolicyType(str, enum.Enum):
     TERM_LIFE = "Term Life"
     HEALTH = "Health"
@@ -174,6 +189,21 @@ class Liability(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     member     = relationship("FamilyMember", back_populates="liabilities")
+
+
+class OTPVerification(Base):
+    __tablename__ = "otp_verifications"
+
+    id              = Column(Integer, primary_key=True, index=True)
+    mobile          = Column(String(15), unique=True, nullable=False, index=True)
+    otp_hash        = Column(String(255), nullable=True)
+    expires_at      = Column(DateTime(timezone=True), nullable=True)
+    failed_attempts = Column(Integer, default=0)
+    request_count   = Column(Integer, default=0)
+    window_start    = Column(DateTime(timezone=True), nullable=True)
+    pending_data    = Column(JSON, nullable=True)
+    created_at      = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at      = Column(DateTime(timezone=True), onupdate=func.now())
 
 
 # ─── SHARE LINK ───────────────────────────────────────────────────────────────
