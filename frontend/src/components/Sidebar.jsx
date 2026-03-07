@@ -62,7 +62,7 @@ export default function Sidebar() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/' || item.to === '/members'}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <span className="ni">{item.icon}</span>
