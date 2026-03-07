@@ -312,7 +312,6 @@ function HarvestPlanView({ plan, fy, showToast }) {
               </tbody>
             </table>
           </div>
-          {/* Table footer note */}
           <div style={{
             padding: '8px 12px',
             fontSize: 11, color: 'var(--text3)',

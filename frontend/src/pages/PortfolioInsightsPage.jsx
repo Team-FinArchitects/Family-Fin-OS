@@ -171,15 +171,31 @@ function OverlapClusterCard({ cluster, idx, total }) {
               {badgeLabel} · {maxPct}%
             </span>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.6, fontWeight: 400 }}>
-            {cluster.recommendation || 'These funds share significant holdings. Consider consolidating to avoid paying overlapping expense ratios for the same exposure.'}
-          </div>
           {cluster.suggested_fund && (
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'flex-start', gap: 8, lineHeight: 1.5 }}>
-              <span style={{ color: 'var(--text3)', flexShrink: 0 }}>→</span>
-              <span>Retain <strong>{cluster.suggested_fund}</strong> and consider exiting the rest.</span>
+            <div style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'flex-start', gap: 8, lineHeight: 1.6 }}>
+              <span style={{ color: 'var(--text3)', flexShrink: 0, marginTop: 2 }}>→</span>
+              <span>
+                Retain{' '}
+                <span style={{
+                  display: 'inline-block',
+                  background: 'rgba(37,99,235,0.15)',
+                  color: '#2563eb',
+                  border: '1.5px solid rgba(37,99,235,0.45)',
+                  borderRadius: 6,
+                  padding: '2px 9px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  lineHeight: 1.5,
+                }}>
+                  {cluster.suggested_fund}
+                </span>
+                {' '}and consider exiting the rest.
+              </span>
             </div>
           )}
+          <div style={{ fontSize: 11, color: 'var(--text2)', lineHeight: 1.6, fontWeight: 400 }}>
+            {cluster.recommendation || 'These funds share significant holdings. Consider consolidating to avoid paying overlapping expense ratios for the same exposure.'}
+          </div>
         </div>
 
       </div>
