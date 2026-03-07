@@ -212,6 +212,10 @@ class MemberOut(BaseModel):
         from_attributes = True
 
 
+class MemberIdRequest(BaseModel):
+    member_id: int
+
+
 # ─── MF HOLDING ───────────────────────────────────────────────────────────────
 
 class MFHoldingCreate(BaseModel):

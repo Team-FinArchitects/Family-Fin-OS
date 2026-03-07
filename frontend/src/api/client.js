@@ -54,6 +54,10 @@ export const portfolioApi = {
   add: (data) => api.post('/portfolio/', data),
   remove: (id) => api.delete(`/portfolio/${id}`),
   uploadCas: (formData) => api.post('/portfolio/upload-cas', formData),
+  getLatestInsight: (memberId) => api.get('/portfolio/insights/latest', {
+    params: memberId ? { member_id: memberId } : {},
+  }),
+  generateInsight: (memberId) => api.post('/portfolio/insights/generate', { member_id: memberId }),
 }
 
 // ─── Insurance ───────────────────────────────────────────────────────────────
@@ -80,6 +84,11 @@ export const networthApi = {
 
 // ─── Tax Harvesting ──────────────────────────────────────────────────────────
 export const taxApi = {
+  // New: structured AI agent plan for a specific member
+  agentPlan: (memberId, fy) => api.post('/taxharvest/agent-plan', null, {
+    params: { member_id: memberId, fy },
+  }),
+  // Legacy endpoints (kept for backward compat)
   recommendations: (memberId, fy) => api.get('/taxharvest/recommendations', {
     params: { ...(memberId ? { member_id: memberId } : {}), fy },
   }),

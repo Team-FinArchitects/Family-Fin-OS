@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Column, Integer, String, Float, Boolean, DateTime, Text,
-    ForeignKey, Enum, JSON
+    ForeignKey, Enum, JSON, UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -112,6 +112,13 @@ class FamilyMember(Base):
 
 class MFHolding(Base):
     __tablename__ = "mf_holdings"
+    # Prevent duplicate folios when the same CAS is re-uploaded.
+    # isin uniquely identifies a scheme; folio_number scopes it to an account.
+    # NULL isin values are excluded from this constraint (NULL != NULL in SQL),
+    # so application-level upsert logic handles that edge case.
+    __table_args__ = (
+        UniqueConstraint("member_id", "folio_number", "isin", name="uq_mf_holding"),
+    )
 
     id             = Column(Integer, primary_key=True, index=True)
     member_id      = Column(Integer, ForeignKey("family_members.id"), nullable=False)
@@ -129,6 +136,20 @@ class MFHolding(Base):
     updated_at     = Column(DateTime(timezone=True), onupdate=func.now())
 
     member         = relationship("FamilyMember", back_populates="mf_folios")
+
+
+# ─── PORTFOLIO INSIGHT ────────────────────────────────────────────────────────
+# Persisted AI analysis generated after each CAS upload.
+# One row per upload; the frontend fetches the latest row for the selected member.
+
+class PortfolioInsight(Base):
+    __tablename__ = "portfolio_insights"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
+    member_id  = Column(Integer, ForeignKey("family_members.id"), nullable=True)
+    content    = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 # ─── INSURANCE POLICY ─────────────────────────────────────────────────────────

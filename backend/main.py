@@ -31,6 +31,44 @@ _MIGRATIONS = [
     # 2024-xx-xx  otp_verifications.window_start — timezone-aware
     # (table is new so create_all handles it; listed here for documentation)
 
+    # 2026-03-06  mf_holdings: remove duplicate rows before adding unique index.
+    # Keeps the most-recently inserted record (MAX id) for each logical folio.
+    # COALESCE(isin, fund_name) gives a stable group key even when isin is NULL.
+    """
+    DELETE FROM mf_holdings
+    WHERE id NOT IN (
+        SELECT MAX(id)
+        FROM mf_holdings
+        GROUP BY member_id, folio_number, COALESCE(isin, fund_name)
+    );
+    """,
+
+    # 2026-03-06  mf_holdings: unique index to prevent future duplicate inserts.
+    # Scoped to rows where isin IS NOT NULL (partial index).
+    # The application-level upsert handles the isin-is-NULL fallback via fund_name.
+    """
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_mf_holding
+    ON mf_holdings (member_id, folio_number, isin)
+    WHERE isin IS NOT NULL;
+    """,
+
+    # 2026-03-06  mf_holdings: remove stale empty-folio records that were created
+    # before folio_number was parsed reliably.  If a proper record (non-empty
+    # folio_number, same member + ISIN) already exists, the empty-folio row is
+    # an orphan that causes UniqueViolation when the upsert tries to UPDATE it.
+    """
+    DELETE FROM mf_holdings
+    WHERE folio_number = ''
+      AND isin IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM mf_holdings h2
+        WHERE h2.member_id    = mf_holdings.member_id
+          AND h2.isin         = mf_holdings.isin
+          AND h2.folio_number != ''
+          AND h2.id           != mf_holdings.id
+      );
+    """,
+
     # Add future migrations below ↓
 ]
 

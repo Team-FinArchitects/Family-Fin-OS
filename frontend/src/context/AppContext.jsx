@@ -47,12 +47,12 @@ export function AppProvider({ children }) {
     setUser(null)
   }, [])
 
-  const showToast = useCallback((msg, type = 'success') => {
+  const showToast = useCallback((msg, type = 'success', duration = 3000) => {
     clearTimeout(toastTimer.current)
     setToast({ msg, type, show: true })
     toastTimer.current = setTimeout(() => {
       setToast((t) => ({ ...t, show: false }))
-    }, 3000)
+    }, duration)
   }, [])
 
   const toggleMask = useCallback(() => setMasked(m => !m), [])

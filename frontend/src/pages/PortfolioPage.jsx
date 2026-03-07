@@ -18,10 +18,13 @@ export default function PortfolioPage() {
   const [casLoading, setCasLoading] = useState(false)
   const [addModal,   setAddModal]   = useState(false)
   const [pwdModal,   setPwdModal]   = useState(false)
+  const [dupWarning, setDupWarning] = useState(null)  // { count, member } | null
   const [pdfPwd,     setPdfPwd]     = useState('')
   const [pendingFile,setPendingFile]= useState(null)
   const [pendingMid, setPendingMid] = useState(null)
   const [uploadMid,  setUploadMid]  = useState('')     // which member CAS is for
+  const [showGenerateBtn, setShowGenerateBtn] = useState(false) // toggle insight btn
+
   const [form, setForm] = useState({
     member_id: '', fund_name: '', category: '', folio_number: '',
     units: '', nav: '', invested_value: '', current_value: '',
@@ -40,12 +43,16 @@ export default function PortfolioPage() {
     })
   }, [])
 
-  // ── Reload holdings whenever global member filter changes ─────────────────
+  // ── Reload holdings + latest saved insight whenever member filter changes ──
   useEffect(() => {
     const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
     portfolioApi.list(mid)
       .then(r => setHoldings(r.data))
       .catch(() => {})
+    portfolioApi.getLatestInsight(mid)
+      .then(r => setAiText(r.data.content || ''))   // always clear when null
+      .catch(() => setAiText(''))
+    setShowGenerateBtn(false)
   }, [selectedMember])
 
   function reloadHoldings() {
@@ -78,31 +85,38 @@ export default function PortfolioPage() {
 
     setCasLoading(true)
     setAiText('')
+    setDupWarning(null)
     try {
       const { data } = await portfolioApi.uploadCas(fd)
       setPwdModal(false); setPdfPwd(''); setPendingFile(null); setPendingMid(null)
-      showToast(`✓ ${data.message}`, 'success')
+
+      const newCount = data.folios_inserted ?? 0
+      const updCount = data.folios_updated  ?? 0
+
+      if (newCount === 0 && updCount > 0) {
+        // Entire upload was a duplicate — show persistent banner + long toast
+        setDupWarning({ count: updCount, member: data.member })
+        showToast(
+          `⚠️ Duplicate CAS — ${updCount} ${updCount === 1 ? 'folio' : 'folios'} refreshed, no new holdings added.`,
+          'warning',
+          6000
+        )
+      } else if (newCount > 0 && updCount > 0) {
+        showToast(`✓ ${newCount} new, ${updCount} refreshed for ${data.member}.`, 'success')
+        setShowGenerateBtn(true)
+      } else {
+        showToast(`✓ ${data.message}`, 'success')
+        setShowGenerateBtn(true)
+      }
       reloadHoldings()
 
-      // AI analysis
-      setAiLoading(true)
-      const fundList = (data.funds || []).slice(0, 8).join(', ')
-      const inv = data.total_invested ? `₹${(data.total_invested / 1e5).toFixed(1)}L` : 'unknown'
-      const cur = data.total_current  ? `₹${(data.total_current  / 1e5).toFixed(1)}L` : 'unknown'
-      const gn  = data.gain           ? `₹${(data.gain           / 1e5).toFixed(1)}L` : 'unknown'
-      try {
-        const ai = await aiApi.analyse({
-          prompt:
-            `CAS imported for ${data.member}: ${data.folios_imported} folios. ` +
-            `Invested: ${inv}, Current: ${cur}, Gain: ${gn}. Funds: ${fundList}. ` +
-            `In 3-4 sentences give 2 insights on diversification or overlap.`,
-        })
-        setAiText(ai.data.result || '')
-      } catch { setAiText('') }
     } catch (err) {
       const detail = err.response?.data?.detail || ''
       if (detail === 'PDF_PASSWORD_REQUIRED' || detail.includes('PDF_PASSWORD')) {
         setPendingFile(file); setPendingMid(mid); setPwdModal(true)
+      } else if (err.response?.status === 409) {
+        // Handle exact duplicate CAS upload explicitly
+        showToast("This folio/CAS has already been imported.", "error", 6000)
       } else {
         const msg = typeof detail === 'string' ? detail
           : Array.isArray(detail) ? detail[0]?.msg : 'CAS upload failed.'
@@ -110,6 +124,26 @@ export default function PortfolioPage() {
       }
     } finally {
       setCasLoading(false)
+    }
+  }
+
+  async function handleGenerateInsights() {
+    const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
+    if (!mid) {
+      showToast('Please select a specific member to generate insights.', 'warning')
+      return
+    }
+    
+    setAiLoading(true)
+    setAiText('')
+    try {
+      const { data } = await portfolioApi.generateInsight(mid)
+      setAiText(data.insight)
+      showToast('Portfolio insights generated!', 'success')
+      setShowGenerateBtn(false)
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to generate insights.', 'error')
+    } finally {
       setAiLoading(false)
     }
   }
@@ -226,6 +260,28 @@ export default function PortfolioPage() {
               style={{ display: 'none' }}
               onChange={e => handleCASFile(e.target.files[0])} />
           </div>
+
+          {dupWarning && (
+            <div style={{
+              marginTop: 12,
+              padding: '10px 14px',
+              background: 'rgba(217, 119, 6, 0.12)',
+              border: '1px solid rgba(217, 119, 6, 0.45)',
+              borderRadius: 8,
+              color: '#f59e0b',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+            }}>
+              <span style={{ fontSize: 15, lineHeight: 1.4 }}>⚠️</span>
+              <span>
+                <strong>Duplicate CAS detected</strong> — {dupWarning.count} existing{' '}
+                {dupWarning.count === 1 ? 'folio' : 'folios'} refreshed for{' '}
+                <strong>{dupWarning.member}</strong>. No new holdings were added.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="card" style={{ margin: 0 }}>
@@ -249,16 +305,23 @@ export default function PortfolioPage() {
       </div>
 
       {/* ── AI Analysis Banner ────────────────────────────────────────── */}
-      {(aiLoading || aiText) && (
+      {(aiLoading || aiText || showGenerateBtn) && (
         <div className="ai-banner">
           <div className="ai-banner-ico">🤖</div>
           <div className="ai-banner-body">
-            <div className="ai-banner-title">
-              {aiLoading ? 'AI Agent Analysing CAS…' : 'AI Analysis Complete'}
+            <div className="ai-banner-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+              {aiLoading ? 'AI Agent Analysing CAS…' : aiText ? 'AI Analysis Complete' : 'AI Portfolio Insights Available'}
+              {showGenerateBtn && !aiLoading && !aiText && (
+                <button className="btn btn-blue btn-sm" onClick={handleGenerateInsights}>
+                  Portfolio Insights
+                </button>
+              )}
             </div>
             {aiLoading
               ? <div className="ai-thinking"><span /><span /><span /></div>
-              : <div className="ai-banner-sub">{(aiText || '').slice(0, 220)}…</div>
+              : aiText
+                ? <div className="ai-banner-sub">{(aiText || '').slice(0, 220)}…</div>
+                : <div className="ai-banner-sub">Click "Portfolio Insights" to generate personalized AI insights for this portfolio.</div>
             }
           </div>
         </div>

@@ -1620,6 +1620,11 @@ tbody tr:hover td {
   color: var(--red-lt);
 }
 
+.toast.warning {
+  border-color: rgba(217, 119, 6, 0.5);
+  color: #f59e0b;
+}
+
 /* ── MEMBER CARD ── */
 .member-card {
   background: var(--surface);

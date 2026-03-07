@@ -1,4 +1,5 @@
 import io
+import os
 import re
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
@@ -147,42 +148,214 @@ async def upload_cas(
             )
         )
 
-    created_names = []
+    inserted_names: list[str] = []
+    updated_names:  list[str] = []
+    
+    # ── Strict Duplicate CAS Detection ───────────────────────────────────
+    # We define a "duplicate CAS" as one where every parsed folio has identical
+    # units, NAV (if applicable), and values as what's currently in the DB.
+    is_duplicate_cas = True
+    active_folios_in_pdf = [f for f in parsed_folios if f.get("current_value", 0) > 0]
+    
+    if not active_folios_in_pdf:
+        is_duplicate_cas = False # Can't be a duplicate if nothing is active
+        
+    for folio_data in active_folios_in_pdf:
+        isin         = folio_data.get("isin") or None
+        folio_number = folio_data.get("folio_number", "")
+        fund_name    = folio_data.get("fund_name", "Unknown Fund")
+        
+        base_q = db.query(models.MFHolding).filter(
+            models.MFHolding.member_id == member_id,
+            models.MFHolding.family_id == current_user.family_id,
+        )
+        if isin:
+            existing = base_q.filter(
+                models.MFHolding.isin         == isin,
+                models.MFHolding.folio_number == folio_number,
+            ).first()
+        else:
+            existing = base_q.filter(
+                models.MFHolding.fund_name    == fund_name,
+                models.MFHolding.folio_number == folio_number,
+            ).first()
+            
+        if not existing:
+            # If even one holding is new, this is not a duplicate CAS
+            is_duplicate_cas = False
+            break
+            
+        # Check if the values have changed
+        if (existing.units != folio_data.get("units", 0.0) or 
+            existing.invested_value != folio_data.get("invested_value", 0.0) or
+            existing.current_value != folio_data.get("current_value", 0.0)):
+            is_duplicate_cas = False
+            break
+
+    if is_duplicate_cas:
+        raise HTTPException(
+            status_code=409, # Conflict status code
+            detail="This folio/CAS has already been imported."
+        )
+
     for folio_data in parsed_folios:
         # Skip fully-redeemed (zero balance) folios
         if folio_data.get("current_value", 0) <= 0:
             continue
 
-        holding = models.MFHolding(
-            family_id=current_user.family_id,
-            member_id=member_id,
-            fund_name=folio_data.get("fund_name", "Unknown Fund"),
-            category=folio_data.get("category", "Equity"),
-            folio_number=folio_data.get("folio_number", ""),
-            units=folio_data.get("units", 0.0),
-            nav=folio_data.get("nav", 0.0),
-            invested_value=folio_data.get("invested_value", 0.0),
-            current_value=folio_data.get("current_value", 0.0),
-            isin=folio_data.get("isin") or None,
+        isin         = folio_data.get("isin") or None
+        folio_number = folio_data.get("folio_number", "")
+        fund_name    = folio_data.get("fund_name", "Unknown Fund")
+
+        # ── Duplicate detection for individual records ─
+        base_q = db.query(models.MFHolding).filter(
+            models.MFHolding.member_id == member_id,
+            models.MFHolding.family_id == current_user.family_id,
         )
-        db.add(holding)
-        created_names.append(folio_data.get("fund_name", ""))
+        if isin:
+            existing = base_q.filter(
+                models.MFHolding.isin         == isin,
+                models.MFHolding.folio_number == folio_number,
+            ).first()
+        else:
+            existing = base_q.filter(
+                models.MFHolding.fund_name    == fund_name,
+                models.MFHolding.folio_number == folio_number,
+            ).first()
+
+        if existing:
+            # ── UPDATE existing record (folio_number is never changed) ───────
+            existing.units          = folio_data.get("units", 0.0)
+            existing.nav            = folio_data.get("nav", 0.0)
+            existing.invested_value = folio_data.get("invested_value", 0.0)
+            existing.current_value  = folio_data.get("current_value", 0.0)
+            existing.category       = folio_data.get("category", existing.category)
+            updated_names.append(fund_name)
+        else:
+            # ── INSERT new record ────────────────────────────────────────────
+            holding = models.MFHolding(
+                family_id=current_user.family_id,
+                member_id=member_id,
+                fund_name=fund_name,
+                category=folio_data.get("category", "Equity"),
+                folio_number=folio_number,
+                units=folio_data.get("units", 0.0),
+                nav=folio_data.get("nav", 0.0),
+                invested_value=folio_data.get("invested_value", 0.0),
+                current_value=folio_data.get("current_value", 0.0),
+                isin=isin,
+            )
+            db.add(holding)
+            inserted_names.append(fund_name)
 
     db.commit()
 
     active = [f for f in parsed_folios if f.get("current_value", 0) > 0]
     total_invested = sum(f.get("invested_value", 0) for f in active)
     total_current  = sum(f.get("current_value", 0) for f in active)
+    all_names = inserted_names + updated_names
 
     return {
-        "message": f"CAS imported. {len(created_names)} folios added for {member.name}.",
-        "folios_imported": len(created_names),
+        "message": (
+            f"CAS imported for {member.name}. "
+            f"{len(inserted_names)} new, {len(updated_names)} updated."
+        ),
+        "folios_imported": len(all_names),
+        "folios_inserted": len(inserted_names),
+        "folios_updated":  len(updated_names),
         "member": member.name,
-        "funds": created_names,
-        # These three fields are NEW — used by frontend for the AI prompt
+        "funds": all_names,
         "total_invested": round(total_invested, 2),
         "total_current":  round(total_current, 2),
         "gain":           round(total_current - total_invested, 2),
+    }
+
+@router.post("/insights/generate")
+async def generate_insight(
+    payload: schemas.MemberIdRequest,
+    current_user: models.User = Depends(auth_utils.get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Generate an AI portfolio insight for a specific member's existing holdings.
+    """
+    member = db.query(models.FamilyMember).filter(
+        models.FamilyMember.id == payload.member_id,
+        models.FamilyMember.family_id == current_user.family_id,
+    ).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+
+    holdings = db.query(models.MFHolding).filter(
+        models.MFHolding.member_id == payload.member_id,
+        models.MFHolding.family_id == current_user.family_id,
+    ).all()
+
+    if not holdings:
+        raise HTTPException(status_code=400, detail="No holdings found for this member.")
+
+    active_holdings = [h for h in holdings if h.current_value > 0]
+    if not active_holdings:
+        raise HTTPException(status_code=400, detail="No active holdings found (all balances are 0).")
+
+    total_invested = sum(h.invested_value for h in active_holdings)
+    total_current  = sum(h.current_value for h in active_holdings)
+    fund_names = [h.fund_name for h in active_holdings]
+
+    ai_insight: Optional[str] = None
+    try:
+        import anthropic as _anthropic
+        _client = _anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+        fund_list = ", ".join(fund_names[:15]) # send up to 15 names for context
+        _prompt = (
+            f"Generate portfolio insight for {member.name}. "
+            f"Total Folios: {len(active_holdings)}. "
+            f"Invested: ₹{total_invested:,.0f}, Current: ₹{total_current:,.0f}. "
+            f"Funds include: {fund_list}. "
+            f"In 3-4 sentences give 2 clear insights on diversification or overlap."
+        )
+        _msg = _client.messages.create(
+            model="claude-opus-4-5",
+            max_tokens=800,
+            messages=[{"role": "user", "content": _prompt}],
+        )
+        ai_insight = _msg.content[0].text
+        
+        # Save to DB
+        insight_record = models.PortfolioInsight(
+            family_id=current_user.family_id,
+            member_id=payload.member_id,
+            content=ai_insight,
+        )
+        db.add(insight_record)
+        db.commit()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI Insight generation failed: {str(e)}")
+
+    return {
+        "insight": ai_insight,
+        "message": "Insight generated successfully."
+    }
+
+
+@router.get("/insights/latest")
+def get_latest_insight(
+    member_id: Optional[int] = None,
+    current_user: models.User = Depends(auth_utils.get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return the most recent AI portfolio insight saved for a member (or the family)."""
+    q = db.query(models.PortfolioInsight).filter(
+        models.PortfolioInsight.family_id == current_user.family_id
+    )
+    if member_id:
+        q = q.filter(models.PortfolioInsight.member_id == member_id)
+    insight = q.order_by(models.PortfolioInsight.created_at.desc()).first()
+    if not insight:
+        return {"content": None, "created_at": None}
+    return {
+        "content":    insight.content,
+        "created_at": insight.created_at.isoformat() if insight.created_at else None,
     }
 
 
