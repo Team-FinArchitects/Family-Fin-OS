@@ -3,14 +3,14 @@ import { useApp } from '../context/AppContext'
 import { digilockerApi } from '../api/client'
 
 const INTEGRATIONS = [
-  { ico: '🔒', name: 'DigiLocker',         desc: 'Govt. document vault',    status: 'connected', bg: 'rgba(5,150,105,0.15)' },
-  { ico: '🏦', name: 'Account Aggregator', desc: 'Bank + investment',        status: 'connected', bg: 'rgba(37,99,235,0.15)' },
-  { ico: '📊', name: 'CDSL / NSDL',        desc: 'Demat holdings',           status: 'connected', bg: 'rgba(217,119,6,0.15)' },
-  { ico: '📋', name: 'CAMS / KFintech',    desc: 'MF statement (CAS)',       status: 'connected', bg: 'rgba(8,145,178,0.15)' },
-  { ico: '🏛️', name: 'EPFO Portal',        desc: 'EPF via UAN',              status: 'pending',   bg: 'rgba(220,38,38,0.15)' },
-  { ico: '📜', name: 'NPS / PFRDA',        desc: 'Pension account',          status: 'pending',   bg: 'rgba(124,58,237,0.15)' },
-  { ico: '🏆', name: 'MMTC-PAMP / SGX',   desc: 'Digital gold',             status: 'disconnected', bg: 'rgba(5,150,105,0.15)' },
-  { ico: '📱', name: 'GST Portal',         desc: 'Business income',          status: 'disconnected', bg: 'rgba(217,119,6,0.15)' },
+  { ico: '🔒', name: 'DigiLocker', desc: 'Govt. document vault', status: 'connected', bg: 'rgba(5,150,105,0.15)' },
+  { ico: '🏦', name: 'Account Aggregator', desc: 'Bank + investment', status: 'connected', bg: 'rgba(37,99,235,0.15)' },
+  { ico: '📊', name: 'CDSL / NSDL', desc: 'Demat holdings', status: 'connected', bg: 'rgba(217,119,6,0.15)' },
+  { ico: '📋', name: 'CAMS / KFintech', desc: 'MF statement (CAS)', status: 'connected', bg: 'rgba(8,145,178,0.15)' },
+  { ico: '🏛️', name: 'EPFO Portal', desc: 'EPF via UAN', status: 'pending', bg: 'rgba(220,38,38,0.15)' },
+  { ico: '📜', name: 'NPS / PFRDA', desc: 'Pension account', status: 'pending', bg: 'rgba(124,58,237,0.15)' },
+  { ico: '🏆', name: 'MMTC-PAMP / SGX', desc: 'Digital gold', status: 'disconnected', bg: 'rgba(5,150,105,0.15)' },
+  { ico: '📱', name: 'GST Portal', desc: 'Business income', status: 'disconnected', bg: 'rgba(217,119,6,0.15)' },
 ]
 
 export default function DigiLockerPage() {
@@ -19,14 +19,11 @@ export default function DigiLockerPage() {
 
   async function connectDigiLocker() {
     setConnecting(true)
-    try {
-      const res = await digilockerApi.getAuthUrl()
-      const url = res.data?.auth_url
-      if (url) window.open(url, '_blank')
-      else showToast('DigiLocker URL generated (dev mode)', 'success')
-    } catch {
-      showToast('Could not connect DigiLocker', 'error')
-    } finally { setConnecting(false) }
+    setTimeout(() => {
+      showToast('Redirecting to DigiLocker official website…', 'success')
+      window.open('https://www.digilocker.gov.in/', '_blank')
+      setConnecting(false)
+    }, 300)
   }
 
   return (

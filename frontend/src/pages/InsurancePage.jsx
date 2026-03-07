@@ -113,24 +113,8 @@ export default function InsurancePage() {
 
   // ─── DigiLocker ────────────────────────────────────────────────────────────
   async function handleDigiLockerConnect() {
-    setDlLoading(true)
-    try {
-      // Get auth URL (in production: open this URL in a popup/redirect)
-      await digilockerApi.getAuthUrl()
-      showToast('DigiLocker OAuth initiated. Simulating consent…', 'success')
-
-      // Simulate consent grant + document fetch
-      await new Promise(r => setTimeout(r, 1800))
-      const { data } = await digilockerApi.fetchDocuments()
-      setDlPolicies(data.insurance_policies)
-      setDlConnected(true)
-      setDlModal(true)
-      showToast(`Found ${data.insurance_policies.length} insurance policies in DigiLocker! 🔐`, 'success')
-    } catch {
-      showToast('Failed to connect DigiLocker.', 'error')
-    } finally {
-      setDlLoading(false)
-    }
+    showToast('Redirecting to DigiLocker official website…', 'success')
+    window.open('https://www.digilocker.gov.in/', '_blank')
   }
 
   async function importDlPolicy(p) {
@@ -165,10 +149,10 @@ export default function InsurancePage() {
       <MemberBanner members={members} />
 
       <div className="stats-row">
-        <StatCard label="Term Cover"       value={<MV>{fmtLakh(termCover)}</MV>}   change={`${policyCount} policies`}  icon="🛡️" color="var(--green)"  changeClass="neutral" />
-        <StatCard label="Health Cover"     value={<MV>{fmtLakh(healthCover)}</MV>} change="Health floater"             icon="❤️"  color="var(--teal)"   changeClass="neutral" />
-        <StatCard label="Premiums / Year"  value={<MV>{fmtLakh(totalPrem)}</MV>}   change="Total outflow/year"         icon="💸"  color="var(--gold)"   changeClass="neutral" />
-        <StatCard label="Active Policies"  value={policyCount}                      change="Across family"              icon="📋"  color="var(--purple)" changeClass="neutral" />
+        <StatCard label="Term Cover" value={<MV>{fmtLakh(termCover)}</MV>} change={`${policyCount} policies`} icon="🛡️" color="var(--green)" changeClass="neutral" />
+        <StatCard label="Health Cover" value={<MV>{fmtLakh(healthCover)}</MV>} change="Health floater" icon="❤️" color="var(--teal)" changeClass="neutral" />
+        <StatCard label="Premiums / Year" value={<MV>{fmtLakh(totalPrem)}</MV>} change="Total outflow/year" icon="💸" color="var(--gold)" changeClass="neutral" />
+        <StatCard label="Active Policies" value={policyCount} change="Across family" icon="📋" color="var(--purple)" changeClass="neutral" />
       </div>
 
       {/* DigiLocker Banner */}
