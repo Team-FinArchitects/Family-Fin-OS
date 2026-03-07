@@ -30,7 +30,6 @@ TWILIO_FROM_NUMBER  : A real Twilio phone number in E.164 (e.g. +14155552671)
 """
 import os
 import logging
-import hashlib
 import hmac
 import httpx
 

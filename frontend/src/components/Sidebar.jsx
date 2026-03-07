@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { HomeIcon, TrendingUpIcon, ScissorsIcon, WalletIcon, ShieldIcon, UsersIcon, UserIcon, LinkIcon, LockIcon, LogOutIcon, DiamondIcon } from './Icons'
+import { HomeIcon, TrendingUpIcon, ScissorsIcon, WalletIcon, ShieldIcon, UsersIcon, UserIcon, LinkIcon, LockIcon, LogOutIcon, DiamondIcon, BarChartIcon } from './Icons'
 
 const NAV = [
   {
@@ -27,13 +27,25 @@ const NAV = [
 ]
 
 export default function Sidebar() {
-  const { user, logout, showToast } = useApp()
+  const { user, logout, showToast, selectedMember } = useApp()
   const navigate = useNavigate()
+
+  const insightsTo = selectedMember && selectedMember !== 'all'
+    ? `/members/${selectedMember}/portfolio-insights`
+    : null
 
   function handleLogout() {
     logout()
     showToast('Signed out successfully.', 'success')
     navigate('/login')
+  }
+
+  function handleInsightsClick() {
+    if (!insightsTo) {
+      showToast('Select a specific member to view Portfolio Insights.', 'error', 3000)
+      return
+    }
+    navigate(insightsTo)
   }
 
   return (
@@ -58,6 +70,19 @@ export default function Sidebar() {
               {item.badge && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           ))}
+          {/* Inject Portfolio Insights after Portfolio in Main group */}
+          {grp.group === 'Main' && (
+            <div
+              className={`nav-item${insightsTo && window.location.pathname.includes('/portfolio-insights') ? ' active' : ''}`}
+              onClick={handleInsightsClick}
+              style={{ cursor: 'pointer' }}
+              title={insightsTo ? 'Portfolio Insights' : 'Select a member first'}
+            >
+              <span className="ni"><BarChartIcon /></span>
+              <span>Portfolio Insights</span>
+              {!insightsTo && <span style={{ fontSize: 9, color: 'var(--text3)', marginLeft: 'auto' }}>select member</span>}
+            </div>
+          )}
         </div>
       ))}
 

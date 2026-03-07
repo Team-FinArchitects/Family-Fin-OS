@@ -135,6 +135,19 @@ export const aggregatorApi = {
   }),
 }
 
+// ─── Portfolio Insights (Part A — auto on CAS upload + manual) ───────────────
+export const portfolioInsightsApi = {
+  get: (memberId) => api.get(`/members/${memberId}/portfolio-insights`),
+  generate: (memberId) => api.post(`/members/${memberId}/portfolio-insights/generate`),
+  refresh: (memberId) => api.post(`/members/${memberId}/portfolio-insights/refresh`),
+}
+
+// ─── Portfolio AI Analysis (Part B — user-triggered only) ────────────────────
+export const portfolioAIInsightsApi = {
+  get: (memberId) => api.get(`/members/${memberId}/portfolio-insights/ai-analysis`),
+  generate: (memberId) => api.post(`/members/${memberId}/portfolio-insights/ai-analysis/generate`),
+}
+
 // ─── DigiLocker ───────────────────────────────────────────────────────────────
 export const digilockerApi = {
   getAuthUrl: (memberId) => api.get('/digilocker/auth-url', {
@@ -147,3 +160,9 @@ export const digilockerApi = {
     params: { code, state },
   }),
 }
+
+// ─── Integrations ─────────────────────────────────────────────────────────────
+export const integrationsApi = {
+  connect: (data) => api.post('/integrations/connect', data),
+}
+

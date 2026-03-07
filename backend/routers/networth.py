@@ -28,7 +28,9 @@ def _asset_to_out(a: models.Asset) -> schemas.AssetOut:
         member_name=a.member.name if a.member else ("All Members" if a.is_family_wide else None),
         name=a.name,
         category=a.category,
+        asset_type=a.asset_type,
         value=a.value,
+        source=a.source,
         is_family_wide=a.is_family_wide,
         icon=ICON_MAP.get(a.category, "💰"),
     )
@@ -41,7 +43,9 @@ def _liability_to_out(l: models.Liability) -> schemas.LiabilityOut:
         member_name=l.member.name if l.member else "",
         name=l.name,
         category=l.category,
+        liability_type=l.liability_type,
         value=l.value,
+        source=l.source,
         icon=ICON_MAP.get(l.category, "💰"),
     )
 
@@ -77,7 +81,9 @@ def list_assets(
             member_name=db.query(models.FamilyMember.name).filter(models.FamilyMember.id == member_id).scalar() if member_id else "All Members",
             name="Mutual Fund Holdings",
             category="Mutual Funds",
+            asset_type="Mutual Funds",
             value=mf_total,
+            source="System",
             is_family_wide=not member_id,
             icon=ICON_MAP.get("Mutual Funds", "📈")
         ))
@@ -104,7 +110,9 @@ def add_asset(
         member_id=payload.member_id if not payload.is_family_wide else None,
         name=payload.name,
         category=payload.category,
+        asset_type=payload.asset_type,
         value=payload.value,
+        source=payload.source,
         is_family_wide=payload.is_family_wide,
         notes=payload.notes,
     )
@@ -183,7 +191,9 @@ def add_liability(
         member_id=payload.member_id,
         name=payload.name,
         category=payload.category,
+        liability_type=payload.liability_type,
         value=payload.value,
+        source=payload.source,
         notes=payload.notes,
     )
     db.add(liab)
@@ -285,7 +295,9 @@ def net_worth_summary(
             member_name=db.query(models.FamilyMember.name).filter(models.FamilyMember.id == member_id).scalar() if member_id else "All Members",
             name="Mutual Fund Holdings",
             category="Mutual Funds",
+            asset_type="Mutual Funds",
             value=mf_total,
+            source="System",
             is_family_wide=not member_id,
             icon=ICON_MAP.get("Mutual Funds", "📈")
         ))

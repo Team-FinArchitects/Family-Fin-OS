@@ -11,6 +11,8 @@ import MembersPage from './pages/MembersPage'
 import ProfilePage from './pages/ProfilePage'
 import SharePage from './pages/SharePage'
 import DigiLockerPage from './pages/DigiLockerPage'
+import PortfolioInsightsPage from './pages/PortfolioInsightsPage'
+import PortfolioAIAnalysisPage from './pages/PortfolioAIAnalysisPage'
 import Toast from './components/Toast'
 
 function PrivateRoute({ children }) {
@@ -35,6 +37,8 @@ function AppRoutes() {
           <Route path="profile"    element={<ProfilePage />} />
           <Route path="share"      element={<SharePage />} />
           <Route path="digilocker" element={<DigiLockerPage />} />
+          <Route path="members/:memberId/portfolio-insights" element={<PortfolioInsightsPage />} />
+          <Route path="members/:memberId/portfolio-insights/ai-analysis" element={<PortfolioAIAnalysisPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

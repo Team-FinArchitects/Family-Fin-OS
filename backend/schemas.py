@@ -294,7 +294,9 @@ class AssetCreate(BaseModel):
     member_id: Optional[int] = None
     name: str
     category: str = "Others"
+    asset_type: Optional[str] = None
     value: float = 0.0
+    source: str = "Manual"
     is_family_wide: bool = False
     notes: Optional[str] = None
 
@@ -312,7 +314,9 @@ class AssetOut(BaseModel):
     member_name: Optional[str]
     name: str
     category: str
+    asset_type: Optional[str]
     value: float
+    source: str
     is_family_wide: bool
     icon: str
 
@@ -324,7 +328,9 @@ class LiabilityCreate(BaseModel):
     member_id: int
     name: str
     category: str = "Others"
+    liability_type: Optional[str] = None
     value: float = 0.0
+    source: str = "Manual"
     notes: Optional[str] = None
 
 
@@ -334,7 +340,9 @@ class LiabilityOut(BaseModel):
     member_name: str
     name: str
     category: str
+    liability_type: Optional[str]
     value: float
+    source: str
     icon: str
 
     class Config:
@@ -389,3 +397,11 @@ class ShareLinkOut(BaseModel):
 class AIPromptRequest(BaseModel):
     prompt: str
     context: Optional[str] = None
+
+
+# ─── INTEGRATIONS ─────────────────────────────────────────────────────────────
+
+class IntegrationConnectRequest(BaseModel):
+    member_id: int
+    integration_name: str
+

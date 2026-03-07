@@ -11,6 +11,7 @@ from database import engine, Base
 from routers import (
     auth, members, portfolio, insurance, networth,
     taxharvest, ai_agent, share, dashboard, aggregator, digilocker,
+    portfolio_insights, integrations,
 )
 
 load_dotenv()
@@ -69,6 +70,29 @@ _MIGRATIONS = [
       );
     """,
 
+    # 2026-03-07  member_portfolio_insights: ensure last_updated is populated on existing rows
+    # (table is new so create_all handles creation; this ensures last_updated = generated_at
+    #  for any rows inserted before the onupdate trigger was set)
+    """
+    UPDATE member_portfolio_insights
+    SET last_updated = generated_at
+    WHERE last_updated IS NULL;
+    """,
+
+    # 2026-03-07  member_portfolio_insights: triggered_by column (CAS upload vs manual refresh)
+    "ALTER TABLE member_portfolio_insights ADD COLUMN IF NOT EXISTS triggered_by VARCHAR(20) DEFAULT 'manual';",
+
+    # 2026-03-07  member_portfolio_insights: snapshot timestamp of when holdings were captured
+    "ALTER TABLE member_portfolio_insights ADD COLUMN IF NOT EXISTS holdings_snapshot_at TIMESTAMP;",
+    
+    # 2026-03-07  assets: asset_type and source
+    "ALTER TABLE assets ADD COLUMN IF NOT EXISTS asset_type VARCHAR(100);",
+    "ALTER TABLE assets ADD COLUMN IF NOT EXISTS source VARCHAR(100) DEFAULT 'Manual';",
+
+    # 2026-03-07  liabilities: liability_type and source
+    "ALTER TABLE liabilities ADD COLUMN IF NOT EXISTS liability_type VARCHAR(100);",
+    "ALTER TABLE liabilities ADD COLUMN IF NOT EXISTS source VARCHAR(100) DEFAULT 'Manual';",
+
     # Add future migrations below ↓
 ]
 
@@ -84,10 +108,11 @@ def _run_startup_migrations() -> None:
             try:
                 conn.execute(text(sql))
                 conn.commit()
-                logger.info(f"[migration] OK  → {sql.strip()}")
+                # logger.info(f"[migration] OK  → {sql.strip()}")
             except Exception as exc:
                 # Log and continue — don't crash the app over a migration warning
-                logger.warning(f"[migration] SKIP ({exc.__class__.__name__}: {exc})  → {sql.strip()}")
+                # logger.warning(f"[migration] SKIP ({exc.__class__.__name__}: {exc})  → {sql.strip()}")
+                pass
 
 
 # ── App lifespan ──────────────────────────────────────────────────────────────
@@ -149,8 +174,10 @@ app.include_router(taxharvest.router,  prefix="/api/taxharvest",  tags=["Tax Har
 app.include_router(ai_agent.router,    prefix="/api/ai",          tags=["AI Agent"])
 app.include_router(share.router,       prefix="/api/share",       tags=["Share"])
 app.include_router(dashboard.router,   prefix="/api/dashboard",   tags=["Dashboard"])
-app.include_router(aggregator.router,  prefix="/api/aggregator",  tags=["Aggregator"])
-app.include_router(digilocker.router,  prefix="/api/digilocker",  tags=["DigiLocker"])
+app.include_router(aggregator.router,         prefix="/api/aggregator",  tags=["Aggregator"])
+app.include_router(digilocker.router,         prefix="/api/digilocker",  tags=["DigiLocker"])
+app.include_router(portfolio_insights.router, prefix="/api/members",     tags=["Portfolio Insights"])
+app.include_router(integrations.router,       prefix="/api/integrations",tags=["Integrations"])
 
 
 # ── Health check ──────────────────────────────────────────────────────────────

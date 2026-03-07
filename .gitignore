@@ -9,3 +9,13 @@ __pycache__/
 # Auto-generated specs
 swagger.json
 openapi.json
+
+# Node/JavaScript
+node_modules/
+dist/
+build/
+
+# Python Virtual Environments
+venv/
+env/
+.venv/

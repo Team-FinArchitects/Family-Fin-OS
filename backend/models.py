@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Column, Integer, String, Float, Boolean, DateTime, Text,
-    ForeignKey, Enum, JSON, UniqueConstraint
+    ForeignKey, Enum, JSON, UniqueConstraint, CheckConstraint
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -183,7 +183,9 @@ class Asset(Base):
     family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
     name       = Column(String(300), nullable=False)
     category   = Column(String(100), default="Others")
+    asset_type = Column(String(100), nullable=True)
     value      = Column(Float, default=0.0)
+    source     = Column(String(100), default="Manual")
     is_family_wide = Column(Boolean, default=False)
     icon       = Column(String(10), default="💰")
     notes      = Column(Text, nullable=True)
@@ -203,7 +205,9 @@ class Liability(Base):
     family_id  = Column(Integer, ForeignKey("families.id"), nullable=False)
     name       = Column(String(300), nullable=False)
     category   = Column(String(100), default="Others")
+    liability_type = Column(String(100), nullable=True)
     value      = Column(Float, default=0.0)
+    source     = Column(String(100), default="Manual")
     icon       = Column(String(10), default="💰")
     notes      = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -225,6 +229,47 @@ class OTPVerification(Base):
     pending_data    = Column(JSON, nullable=True)
     created_at      = Column(DateTime(timezone=True), server_default=func.now())
     updated_at      = Column(DateTime(timezone=True), onupdate=func.now())
+
+
+# ─── SHARE LINK ───────────────────────────────────────────────────────────────
+
+# ─── MEMBER PORTFOLIO INSIGHT (v2) ───────────────────────────────────────────
+# One row per member. Upserted on generate/refresh.
+# insight_json stores structured AI-generated analysis (allocation, overlap, etc.)
+# portfolio_score is 0–100; summary is a 2–3 sentence human-readable overview.
+
+class MemberPortfolioInsight(Base):
+    __tablename__ = "member_portfolio_insights"
+    __table_args__ = (
+        CheckConstraint("portfolio_score BETWEEN 0 AND 100", name="chk_portfolio_score"),
+    )
+
+    id                   = Column(Integer, primary_key=True, index=True)
+    member_id            = Column(Integer, ForeignKey("family_members.id"), nullable=False, unique=True)
+    family_id            = Column(Integer, ForeignKey("families.id"), nullable=False)
+    generated_at         = Column(DateTime(timezone=True), server_default=func.now())
+    last_updated         = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    portfolio_score      = Column(Integer, nullable=True)
+    summary              = Column(Text, nullable=True)
+    insight_json         = Column(JSON, nullable=False)
+    triggered_by         = Column(String(20), default="manual")   # 'manual' | 'cas_upload'
+    holdings_snapshot_at = Column(DateTime(timezone=True), nullable=True)
+
+
+# ─── PORTFOLIO AI INSIGHT (Part B) ───────────────────────────────────────────
+# User-triggered only — never auto-populated.
+# Stores macro/geopolitical analysis + recommendations from a separate Claude call.
+
+class PortfolioAIInsight(Base):
+    __tablename__ = "portfolio_ai_insights"
+
+    id                   = Column(Integer, primary_key=True, index=True)
+    member_id            = Column(Integer, ForeignKey("family_members.id"), nullable=False, unique=True)
+    family_id            = Column(Integer, ForeignKey("families.id"), nullable=False)
+    generated_at         = Column(DateTime(timezone=True), server_default=func.now())
+    macro_analysis_json  = Column(JSON, nullable=True)   # macro_risks, tailwinds, volatility, summary
+    recommendations_json = Column(JSON, nullable=True)   # [{priority, action, rationale, category}]
+    raw_prompt           = Column(Text, nullable=True)
 
 
 # ─── SHARE LINK ───────────────────────────────────────────────────────────────

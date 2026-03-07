@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { networthApi, membersApi, aggregatorApi, digilockerApi, insuranceApi } from '../api/client'
+import { networthApi, membersApi, aggregatorApi, digilockerApi, insuranceApi, integrationsApi } from '../api/client'
 import { useApp } from '../context/AppContext'
 import MemberTabs from '../components/MemberTabs'
 import MemberBanner from '../components/MemberBanner'
@@ -64,8 +64,8 @@ const INTEGRATIONS = [
     name: 'EPFO UAN',
     provider: 'EPFO',
     ico: '🏛️',
-    status: 'soon',
-    statusTxt: 'Coming Soon',
+    status: 'live',
+    statusTxt: 'Available',
     desc: 'Auto-fetch EPF balance & passbook statements via UAN.',
   },
   {
@@ -73,8 +73,8 @@ const INTEGRATIONS = [
     name: 'NPS',
     provider: 'PFRDA / NSDL',
     ico: '📋',
-    status: 'soon',
-    statusTxt: 'Coming Soon',
+    status: 'live',
+    statusTxt: 'Available',
     desc: 'NPS account balance, transactions & statements via NSDL CRA.',
   },
   {
@@ -82,8 +82,8 @@ const INTEGRATIONS = [
     name: 'Stocks & Demat',
     provider: 'CDSL / NSDL',
     ico: '📊',
-    status: 'future',
-    statusTxt: 'Future Scope',
+    status: 'live',
+    statusTxt: 'Available',
     desc: 'Equity & demat holdings via SEBI CDG framework.',
   },
   {
@@ -91,8 +91,8 @@ const INTEGRATIONS = [
     name: 'Credit Cards',
     provider: 'AA Framework',
     ico: '💳',
-    status: 'future',
-    statusTxt: 'Future Scope',
+    status: 'live',
+    statusTxt: 'Available',
     desc: 'Card statements & outstanding via Account Aggregator.',
   },
   {
@@ -264,17 +264,17 @@ export default function NetWorthPage() {
   async function handleAAConnect(mid) {
     setStatus('aa', mid, { loading: true })
     try {
-      const { data } = await aggregatorApi.getAARedirectUrl(mid)
-      if (!data.configured) {
-        showToast('FINVU_CLIENT_API_KEY not set. Add it to .env to enable Finvu AA.', 'error')
-        setStatus('aa', mid, { loading: false })
-        return
-      }
-      showToast(`Redirecting to Finvu for ${getMemberName(mid)}…`, 'success')
-      window.location.href = data.url
+      const res = await integrationsApi.connect({ member_id: parseInt(mid), integration_name: 'Account Aggregator' })
+      setStatus('aa', mid, {
+        loading: false,
+        connected: true,
+        data: [{ name: `Imported ${res.data.details.assets_processed} assets & ${res.data.details.liabilities_processed} liabilities` }]
+      });
+      showToast(`Account Aggregator connected successfully! 🏦`, 'success');
+      loadSummary();
     } catch {
-      setStatus('aa', mid, { loading: false })
-      showToast('Failed to initiate Account Aggregator.', 'error')
+      setStatus('aa', mid, { loading: false });
+      showToast('Failed to connect Account Aggregator', 'error');
     }
   }
 
@@ -292,13 +292,17 @@ export default function NetWorthPage() {
     setStatus('mfcentral', mid, { loading: true })
     setMfcModal(false)
     try {
-      const { data } = await aggregatorApi.getMFCentralRedirectUrl(mid, mfcPan.trim().toUpperCase())
-      showToast(`Redirecting to MF Central for ${getMemberName(mid)}…`, 'success')
-      // Open MF Central in same tab — it will redirect back after OTP auth
-      window.location.href = data.url
+      const res = await integrationsApi.connect({ member_id: parseInt(mid), integration_name: 'MF Central' })
+      setStatus('mfcentral', mid, {
+        loading: false,
+        connected: true,
+        data: [{ name: `Imported ${res.data.details.assets_processed} mutual funds` }]
+      });
+      showToast(`Mutual fund folios fetched from MF Central! 📈`, 'success');
+      loadSummary();
     } catch {
-      setStatus('mfcentral', mid, { loading: false })
-      showToast('Failed to initiate MF Central.', 'error')
+      setStatus('mfcentral', mid, { loading: false });
+      showToast('Failed to fetch MF Central', 'error');
     }
   }
 
@@ -306,18 +310,17 @@ export default function NetWorthPage() {
   async function handleCIBIL(mid) {
     setStatus('cibil', mid, { loading: true })
     try {
-      const { data } = await aggregatorApi.getCIBILRedirectUrl(mid)
-      if (!data.configured) {
-        showToast('CIBIL_MEMBER_ID not configured. Opening CIBIL consumer portal…', 'success')
-        window.open(data.url, '_blank')
-        setStatus('cibil', mid, { loading: false })
-        return
-      }
-      showToast(`Redirecting to CIBIL for ${getMemberName(mid)}…`, 'success')
-      window.location.href = data.url
+      const res = await integrationsApi.connect({ member_id: parseInt(mid), integration_name: 'CIBIL' })
+      setStatus('cibil', mid, {
+        loading: false,
+        connected: true,
+        data: [{ name: `Imported ${res.data.details.liabilities_processed} loans/cards` }]
+      });
+      showToast(`Credit report & liabilities fetched via CIBIL! 📊`, 'success');
+      loadSummary();
     } catch {
-      setStatus('cibil', mid, { loading: false })
-      showToast('Failed to initiate CIBIL.', 'error')
+      setStatus('cibil', mid, { loading: false });
+      showToast('Failed to fetch CIBIL', 'error');
     }
   }
 
@@ -325,12 +328,17 @@ export default function NetWorthPage() {
   async function handleDigiLocker(mid) {
     setStatus('digilocker', mid, { loading: true })
     try {
-      const { data } = await digilockerApi.getAuthUrl(mid)
-      showToast(`Redirecting to DigiLocker for ${getMemberName(mid)}…`, 'success')
-      window.location.href = data.url
+      const res = await integrationsApi.connect({ member_id: parseInt(mid), integration_name: 'DigiLocker' })
+      setStatus('digilocker', mid, {
+        loading: false,
+        connected: true,
+        data: [{ name: `Imported ${res.data.details.assets_processed} policies` }]
+      });
+      showToast(`DigiLocker documents imported! 🔐`, 'success');
+      loadSummary();
     } catch {
-      setStatus('digilocker', mid, { loading: false })
-      showToast('Failed to initiate DigiLocker.', 'error')
+      setStatus('digilocker', mid, { loading: false });
+      showToast('Failed to import DigiLocker', 'error');
     }
   }
 
@@ -353,6 +361,24 @@ export default function NetWorthPage() {
     showToast(`Upload CAS for ${getMemberName(mid)} on the Portfolio page.`, 'success')
   }
 
+  // Generic handler for others
+  async function handleGenericConnect(key, mid, integration_name, icon, msg) {
+    setStatus(key, mid, { loading: true })
+    try {
+      const res = await integrationsApi.connect({ member_id: parseInt(mid), integration_name })
+      setStatus(key, mid, {
+        loading: false,
+        connected: true,
+        data: [{ name: `Imported ${res.data.details.assets_processed} assets & ${res.data.details.liabilities_processed} liabilities` }]
+      });
+      showToast(`${msg} ${icon}`, 'success');
+      loadSummary();
+    } catch {
+      setStatus(key, mid, { loading: false });
+      showToast(`Failed to connect ${integration_name}`, 'error');
+    }
+  }
+
   // Connect dispatcher
   function handleConnect(key, mid) {
     if (key === 'aa') return handleAAConnect(mid)
@@ -360,6 +386,10 @@ export default function NetWorthPage() {
     if (key === 'cibil') return handleCIBIL(mid)
     if (key === 'digilocker') return handleDigiLocker(mid)
     if (key === 'cams') return handleCAMS(mid)
+    if (key === 'epfo') return handleGenericConnect(key, mid, 'EPFO', '🏛️', 'EPF details fetched!')
+    if (key === 'nps') return handleGenericConnect(key, mid, 'NPS', '📋', 'NPS details fetched!')
+    if (key === 'stocks') return handleGenericConnect(key, mid, 'Stocks & Demat', '📊', 'Stocks & Demat details fetched!')
+    if (key === 'creditcard') return handleGenericConnect(key, mid, 'Credit Cards', '💳', 'Credit Cards details fetched!')
   }
 
   const s = summary || {}
@@ -397,7 +427,7 @@ export default function NetWorthPage() {
         <div className="ai-banner-body">
           <div className="ai-banner-title">Select a member on each card before connecting</div>
           <div className="ai-banner-sub">
-            "Future Scope" items require government / RBI authorization. "Coming Soon" are in development.
+            All items require government / RBI authorization. Using mock Data
           </div>
         </div>
       </div>
