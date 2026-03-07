@@ -1,13 +1,82 @@
 import io
 import os
 import re
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+import logging
+from datetime import datetime, timezone
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from database import get_db
+from database import get_db, SessionLocal
 import models, schemas, auth as auth_utils
+from services.portfolio_insights_engine import PortfolioInsightsEngine
+
+logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
+
+
+# ── Background task: auto-generate Part A insights after CAS upload ───────────
+
+def _generate_insights_background(member_id: int, family_id: int) -> None:
+    """
+    Called as a BackgroundTask after a successful CAS upload.
+    Creates its own DB session — must NOT reuse the request's session.
+    Runs PortfolioInsightsEngine and upserts MemberPortfolioInsight with
+    triggered_by='cas_upload'.
+    """
+    db = SessionLocal()
+    try:
+        holdings = db.query(models.MFHolding).filter(
+            models.MFHolding.member_id == member_id,
+            models.MFHolding.family_id == family_id,
+        ).all()
+        active = [h for h in holdings if h.current_value > 0]
+        if not active:
+            return
+
+        member = db.query(models.FamilyMember).filter(
+            models.FamilyMember.id == member_id,
+        ).first()
+        member_name = member.name if member else "Member"
+
+        engine = PortfolioInsightsEngine(active, member_name)
+        score, summary, insight_json = engine.run()
+
+        now = datetime.now(timezone.utc)
+        record = db.query(models.MemberPortfolioInsight).filter(
+            models.MemberPortfolioInsight.member_id == member_id,
+            models.MemberPortfolioInsight.family_id == family_id,
+        ).first()
+
+        if record:
+            record.portfolio_score      = score
+            record.summary              = summary
+            record.insight_json         = insight_json
+            record.last_updated         = now
+            record.triggered_by         = "cas_upload"
+            record.holdings_snapshot_at = now
+        else:
+            record = models.MemberPortfolioInsight(
+                member_id=member_id,
+                family_id=family_id,
+                portfolio_score=score,
+                summary=summary,
+                insight_json=insight_json,
+                triggered_by="cas_upload",
+                holdings_snapshot_at=now,
+            )
+            db.add(record)
+
+        db.commit()
+        logger.info(
+            "Auto-insights generated for member_id=%d (triggered_by=cas_upload)", member_id
+        )
+    except Exception as exc:
+        logger.error(
+            "Background insights error for member_id=%d: %s", member_id, exc, exc_info=True
+        )
+    finally:
+        db.close()
 
 ICON_MAP = {
     "Mutual Funds": "📈", "Stocks": "📊", "FD / Bonds": "💳",
@@ -102,6 +171,7 @@ def delete_holding(
 
 @router.post("/upload-cas")
 async def upload_cas(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     member_id: int = Form(...),
     pdf_password: Optional[str] = Form(None),
@@ -147,6 +217,17 @@ async def upload_cas(
                 "If the file is encrypted, decrypt it first using your PAN as password."
             )
         )
+
+    # ── Deduplicate within the same CAS (e.g., if CAS repeats the same folio) ──
+    unique_folios = {}
+    for f in parsed_folios:
+        isin = f.get("isin")
+        folio = f.get("folio_number", "")
+        name = f.get("fund_name", "Unknown Fund")
+        key = (isin, folio) if isin else (name, folio)
+        # Last occurrence within the same file usually contains the final balance
+        unique_folios[key] = f
+    parsed_folios = list(unique_folios.values())
 
     inserted_names: list[str] = []
     updated_names:  list[str] = []
@@ -247,6 +328,10 @@ async def upload_cas(
             )
             db.add(holding)
             inserted_names.append(fund_name)
+        
+        # Flush after each operation so the next loop's .first() query will
+        # find newly inserted records instead of attempting a duplicate insert.
+        db.flush()
 
     db.commit()
 
@@ -254,6 +339,9 @@ async def upload_cas(
     total_invested = sum(f.get("invested_value", 0) for f in active)
     total_current  = sum(f.get("current_value", 0) for f in active)
     all_names = inserted_names + updated_names
+
+    # Auto-generate Part A portfolio insights in background (non-blocking)
+    background_tasks.add_task(_generate_insights_background, member_id, current_user.family_id)
 
     return {
         "message": (

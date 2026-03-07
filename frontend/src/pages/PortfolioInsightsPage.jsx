@@ -5,56 +5,22 @@ import { useApp } from '../context/AppContext'
 
 // ── Palette for allocation donut ─────────────────────────────────────────────
 const ALLOCATION_COLORS = {
-  large_cap:     '#2563eb',
-  mid_cap:       '#8b5cf6',
-  small_cap:     '#06b6d4',
-  debt:          '#d97706',
-  hybrid:        '#10b981',
+  large_cap: '#2563eb',
+  mid_cap: '#8b5cf6',
+  small_cap: '#06b6d4',
+  debt: '#d97706',
+  hybrid: '#10b981',
   international: '#f43f5e',
 }
 const ALLOCATION_LABELS = {
-  large_cap:     'Large Cap',
-  mid_cap:       'Mid Cap',
-  small_cap:     'Small Cap',
-  debt:          'Debt',
-  hybrid:        'Hybrid',
+  large_cap: 'Large Cap',
+  mid_cap: 'Mid Cap',
+  small_cap: 'Small Cap',
+  debt: 'Debt',
+  hybrid: 'Hybrid',
   international: 'International',
 }
 
-// ── Score ring (SVG gauge) ────────────────────────────────────────────────────
-function ScoreRing({ score }) {
-  const r    = 52
-  const circ = 2 * Math.PI * r
-  const fill = (score / 100) * circ
-
-  const color =
-    score >= 80 ? '#10b981' :
-    score >= 60 ? '#2563eb' :
-    score >= 40 ? '#f59e0b' :
-                  '#ef4444'
-
-  return (
-    <svg width="140" height="140" viewBox="0 0 140 140">
-      <circle cx="70" cy="70" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="14" />
-      <circle
-        cx="70" cy="70" r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth="14"
-        strokeDasharray={`${fill} ${circ}`}
-        strokeDashoffset={circ * 0.25}
-        strokeLinecap="round"
-        style={{ transition: 'stroke-dasharray 0.8s ease' }}
-      />
-      <text x="70" y="65" textAnchor="middle" fill="var(--text)" fontSize="26" fontWeight="700" fontFamily="Playfair Display, serif">
-        {score}
-      </text>
-      <text x="70" y="84" textAnchor="middle" fill="var(--text2)" fontSize="11" fontFamily="Outfit, sans-serif">
-        / 100
-      </text>
-    </svg>
-  )
-}
 
 // ── Allocation donut ──────────────────────────────────────────────────────────
 function AllocationDonut({ breakdown }) {
@@ -129,12 +95,12 @@ function SectorBar({ label, pct }) {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function PortfolioInsightsPage() {
   const { memberId } = useParams()
-  const navigate     = useNavigate()
+  const navigate = useNavigate()
   const { showToast } = useApp()
 
-  const [member,      setMember]      = useState(null)
-  const [insights,    setInsights]    = useState(null)
-  const [loading,     setLoading]     = useState(false)
+  const [member, setMember] = useState(null)
+  const [insights, setInsights] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [initialLoad, setInitialLoad] = useState(true)
 
   useEffect(() => {
@@ -291,42 +257,6 @@ export default function PortfolioInsightsPage() {
       {/* ── Insights display ─────────────────────────────────────────── */}
       {insights && ij && !loading && (
         <>
-          {/* ── 1. Portfolio Score ───────────────────────────────────── */}
-          <div className="sec-hd">
-            <div>
-              <div className="sec-title">🎯 Portfolio Health Score</div>
-              <div className="sec-sub">Based on diversification, overlap, performance, and concentration</div>
-            </div>
-          </div>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap' }}>
-              <ScoreRing score={insights.portfolio_score ?? 0} />
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <div style={{ fontSize: 20, fontWeight: 700, fontFamily: 'Playfair Display, serif', marginBottom: 10 }}>
-                  {insights.portfolio_score >= 80 ? 'Excellent' :
-                   insights.portfolio_score >= 60 ? 'Good' :
-                   insights.portfolio_score >= 40 ? 'Fair' : 'Needs Attention'}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.7 }}>
-                  {insights.summary}
-                </div>
-                <div style={{ display: 'flex', gap: 16, marginTop: 14, flexWrap: 'wrap' }}>
-                  {[
-                    { label: 'Diversification', max: 30 },
-                    { label: 'Low Overlap',     max: 25 },
-                    { label: 'Performance',     max: 25 },
-                    { label: 'Concentration',   max: 20 },
-                  ].map(({ label, max }) => (
-                    <div key={label} style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 10, color: 'var(--text3)', marginBottom: 2 }}>{label}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text2)' }}>/{max} pts</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* ── 2. Portfolio Allocation ──────────────────────────────── */}
           <div className="sec-hd">
             <div>
@@ -394,28 +324,30 @@ export default function PortfolioInsightsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ij.overlapping_funds.map((row, i) => (
-                      <tr key={i} style={{ borderBottom: i < ij.overlapping_funds.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                        <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_a}</td>
-                        <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_b}</td>
-                        <td style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>
-                          <span style={{
-                            padding: '2px 8px', borderRadius: 6,
-                            background: row.overlap_percentage > 60 ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
-                            color: row.overlap_percentage > 60 ? '#f87171' : '#fbbf24',
-                            fontWeight: 700, fontSize: 12,
-                          }}>
-                            {row.overlap_percentage}%
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 12px', fontSize: 11, color: 'var(--text2)' }}>
-                          {(row.common_holdings || []).slice(0, 3).join(', ') || '—'}
-                        </td>
-                        <td style={{ padding: '12px 12px', fontSize: 12, color: 'var(--text2)', maxWidth: 240, lineHeight: 1.5 }}>
-                          {row.observation}
-                        </td>
-                      </tr>
-                    ))}
+                    {ij.overlapping_funds
+                      .filter(row => row.overlap_percentage < 100)
+                      .map((row, i, arr) => (
+                        <tr key={i} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_a}</td>
+                          <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_b}</td>
+                          <td style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>
+                            <span style={{
+                              padding: '2px 8px', borderRadius: 6,
+                              background: row.overlap_percentage > 60 ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
+                              color: row.overlap_percentage > 60 ? '#f87171' : '#fbbf24',
+                              fontWeight: 700, fontSize: 12,
+                            }}>
+                              {row.overlap_percentage}%
+                            </span>
+                          </td>
+                          <td style={{ padding: '12px 12px', fontSize: 11, color: 'var(--text2)' }}>
+                            {(row.common_holdings || []).slice(0, 3).join(', ') || '—'}
+                          </td>
+                          <td style={{ padding: '12px 12px', fontSize: 12, color: 'var(--text2)', maxWidth: 240, lineHeight: 1.5 }}>
+                            {row.observation}
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
@@ -482,9 +414,9 @@ export default function PortfolioInsightsPage() {
             {(() => {
               const cr = ij.portfolio_risk?.concentration_risk || {}
               const metrics = [
-                { label: 'Top 2 Funds',  value: cr.top_2_funds_percentage,  threshold: 45, unit: '%' },
-                { label: 'Top AMC',      value: cr.top_amc_percentage,       threshold: 50, unit: '%' },
-                { label: 'Top Category', value: cr.top_category_percentage,  threshold: 50, unit: '%' },
+                { label: 'Top 2 Funds', value: cr.top_2_funds_percentage, threshold: 45, unit: '%' },
+                { label: 'Top AMC', value: cr.top_amc_percentage, threshold: 50, unit: '%' },
+                { label: 'Top Category', value: cr.top_category_percentage, threshold: 50, unit: '%' },
               ]
               return (
                 <>
