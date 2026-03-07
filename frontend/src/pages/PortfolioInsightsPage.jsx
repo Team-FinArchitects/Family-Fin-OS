@@ -92,6 +92,156 @@ function SectorBar({ label, pct }) {
   )
 }
 
+// ── Overlap Cluster Card (Minimalist) ───────────────────────────────────────────
+function OverlapClusterCard({ cluster, idx, total }) {
+  const [expanded, setExpanded] = useState(false)
+  const maxPct = cluster.overlap_range?.max || 0
+  const isHigh = maxPct >= 60
+  const isCritical = maxPct >= 70
+
+  let badgeColor = '#fbbf24'
+  let badgeBg = 'rgba(245,158,11,0.12)'
+  let badgeLabel = 'Medium'
+  if (isCritical) {
+    badgeColor = '#e11d48'
+    badgeBg = 'rgba(225,29,72,0.12)'
+    badgeLabel = 'Critical'
+  } else if (isHigh) {
+    badgeColor = '#f87171'
+    badgeBg = 'rgba(248,113,113,0.12)'
+    badgeLabel = 'High'
+  }
+
+  const pairs = (cluster.pairs || []).filter(p => p.overlap_percentage < 100)
+  const funds = cluster.funds || []
+
+  // Calculate SVG heights based on number of funds
+  // Assuming each fund row is roughly 34px tall + padding.
+  const svgHeight = Math.max(80, (funds.length - 1) * 34 + 20)
+  const middleY = svgHeight / 2
+  const topY = 15
+  const bottomY = svgHeight - 15
+
+  return (
+    <div style={{
+      display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, padding: '24px 0',
+      borderBottom: idx < total - 1 ? '1px solid var(--border)' : 'none', alignItems: 'center'
+    }}>
+      {/* Container for Desktop Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', alignItems: 'center', gap: 16 }} className="min-overlap-grid">
+
+        {/* LEFT: Fund List */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {funds.map((fund, i) => (
+            <div key={i} style={{
+              display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+              padding: '8px 0', borderBottom: i < funds.length - 1 ? '1px solid var(--border)' : 'none',
+              borderTop: i === 0 ? '1px solid var(--border)' : 'none'
+            }}>
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', lineHeight: 1.3, flex: 1, paddingRight: 8 }}>
+                {fund}
+              </span>
+            </div>
+          ))}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingTop: 8 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', color: 'var(--text3)', textTransform: 'uppercase' }}>
+              {funds.length} funds
+            </span>
+          </div>
+        </div>
+
+        {/* MIDDLE: S-Curve Connector */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: svgHeight + 'px' }} className="hide-mobile">
+          <svg width="90" height={svgHeight} viewBox={`0 0 90 ${svgHeight}`} fill="none" style={{ overflow: 'visible' }}>
+            <path d={`M 10 ${middleY} C 10 ${topY}, 80 ${topY}, 80 ${topY}`} stroke="var(--border2)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+            <path d={`M 10 ${middleY} C 10 ${bottomY}, 80 ${bottomY}, 80 ${bottomY}`} stroke="var(--border2)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+            <circle cx="10" cy={middleY} r="3" fill="var(--text3)" />
+            <circle cx="80" cy={topY} r="3" fill="var(--text3)" />
+            <circle cx="80" cy={bottomY} r="3" fill="var(--text3)" />
+            <text x="45" y={middleY - 3} textAnchor="middle" fontSize="10" fill="var(--text2)" fontFamily="Outfit, sans-serif" fontWeight="600">{maxPct}%</text>
+            <text x="45" y={middleY + 8} textAnchor="middle" fontSize="9" fill="var(--text3)" fontFamily="Outfit, sans-serif">overlap</text>
+          </svg>
+        </div>
+
+        {/* RIGHT: Recommendation Card */}
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginLeft: 4, position: 'relative' }}>
+          <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            Recommended
+            <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 100, letterSpacing: '0.02em', background: badgeBg, color: badgeColor, border: `1px solid ${badgeColor}33` }}>
+              {badgeLabel} · {maxPct}%
+            </span>
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.6, fontWeight: 400 }}>
+            {cluster.recommendation || 'These funds share significant holdings. Consider consolidating to avoid paying overlapping expense ratios for the same exposure.'}
+          </div>
+          {cluster.suggested_fund && (
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'flex-start', gap: 8, lineHeight: 1.5 }}>
+              <span style={{ color: 'var(--text3)', flexShrink: 0 }}>→</span>
+              <span>Retain <strong>{cluster.suggested_fund}</strong> and consider exiting the rest.</span>
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      {/* Expandable pairwise detail */}
+      {pairs.length > 0 && (
+        <div style={{ width: '100%' }}>
+          <button
+            onClick={() => setExpanded(e => !e)}
+            style={{ width: '100%', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', padding: '10px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 600, color: 'var(--text3)', letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'left', transition: 'color 0.15s' }}
+            onMouseOver={e => e.currentTarget.style.color = 'var(--text2)'}
+            onMouseOut={e => e.currentTarget.style.color = 'var(--text3)'}
+          >
+            <span style={{ transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'none', display: 'inline-block' }}>▼</span>
+            Show Pairwise Comparisons
+          </button>
+
+          <div style={{ maxHeight: expanded ? '800px' : '0', overflow: 'hidden', transition: 'max-height 0.3s ease-in-out', opacity: expanded ? 1 : 0, transitionDelay: 'opacity 0.1s' }}>
+            <div style={{ padding: '16px 0', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 12 }}>
+                Overlap matches across {cluster.cluster_name || 'this group'}
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3)', padding: '6px 0', borderBottom: '1px solid var(--border)', textAlign: 'left' }}>Fund A</th>
+                    <th style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3)', padding: '6px 0', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>Match %</th>
+                    <th style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3)', padding: '6px 0', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>Fund B</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pairs.map((p, i) => (
+                    <tr key={i}>
+                      <td style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: 12, color: 'var(--text)', verticalAlign: 'middle', maxWidth: '30%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {p.fund_a}
+                      </td>
+                      <td style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', verticalAlign: 'middle', textAlign: 'right', width: 140 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: p.overlap_percentage > 60 ? '#f87171' : '#fbbf24' }}>
+                            {p.overlap_percentage}%
+                          </span>
+                          <div style={{ width: 48, height: 4, background: 'var(--surface)', borderRadius: 2, overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${p.overlap_percentage}%`, background: p.overlap_percentage > 60 ? '#f87171' : '#fbbf24', borderRadius: 2 }} />
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: 12, color: 'var(--text)', verticalAlign: 'middle', textAlign: 'right', maxWidth: '30%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {p.fund_b}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  )
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function PortfolioInsightsPage() {
   const { memberId } = useParams()
@@ -297,62 +447,90 @@ export default function PortfolioInsightsPage() {
           </div>
 
           {/* ── 3. Overlapping Funds ─────────────────────────────────── */}
-          <div className="sec-hd">
-            <div>
-              <div className="sec-title">🔁 Overlapping Funds</div>
-              <div className="sec-sub">Fund pairs with significant shared holdings or category exposure</div>
-            </div>
-          </div>
-          {!ij.overlapping_funds?.length ? (
-            <div className="card" style={{ marginBottom: 16, textAlign: 'center', padding: '24px 16px' }}>
-              <div style={{ fontSize: 28, marginBottom: 8 }}>✅</div>
-              <div style={{ fontSize: 13, color: 'var(--text2)' }}>No significant fund overlap detected — great diversification!</div>
-            </div>
-          ) : (
-            <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ background: 'var(--surface2)' }}>
-                      {['Fund A', 'Fund B', 'Overlap %', 'Common Holdings', 'Observation'].map(h => (
-                        <th key={h} style={{
-                          padding: '10px 12px', textAlign: 'left', fontWeight: 600,
-                          fontSize: 11, color: 'var(--text2)', whiteSpace: 'nowrap',
-                          borderBottom: '1px solid var(--border)',
-                        }}>{h}</th>
+          {(() => {
+            const clusters = ij.overlap_clusters || []
+            const allPairs = (ij.overlapping_funds || []).filter(p => p.overlap_percentage < 100)
+            const clusteredFunds = new Set(clusters.flatMap(c => c.funds || []))
+            const standalone = allPairs.filter(p => !clusteredFunds.has(p.fund_a) && !clusteredFunds.has(p.fund_b))
+
+            // Filter out clusters that are 100% overlap
+            const enriched = clusters
+              .map(c => ({
+                ...c,
+                pairs: allPairs.filter(p => (c.funds || []).includes(p.fund_a) && (c.funds || []).includes(p.fund_b)),
+              }))
+              .filter(c => c.overlap_range?.max < 100 && c.overlap_range?.min < 100)
+
+            const hasAny = enriched.length > 0 || standalone.length > 0
+
+            return (
+              <>
+                <div className="sec-hd">
+                  <div>
+                    <div className="sec-title">🔁 Overlapping Funds</div>
+                    <div className="sec-sub">
+                      {enriched.length > 0
+                        ? `${enriched.length} overlap cluster${enriched.length !== 1 ? 's' : ''} · ${enriched.reduce((n, c) => n + (c.funds?.length || 0), 0)} funds involved`
+                        : 'Fund pairs with shared holdings or category exposure'}
+                    </div>
+                  </div>
+                </div>
+
+                {!hasAny && (
+                  <div className="card" style={{ marginBottom: 16, textAlign: 'center', padding: '24px 16px' }}>
+                    <div style={{ fontSize: 28, marginBottom: 8 }}>✅</div>
+                    <div style={{ fontSize: 13, color: 'var(--text2)' }}>No significant fund overlap detected — great diversification!</div>
+                  </div>
+                )}
+
+                {/* High-overlap cluster cards */}
+                {enriched.length > 0 && (
+                  <div style={{ marginBottom: standalone.length ? 8 : 16 }}>
+                    {enriched.map((c, i) => (
+                      <OverlapClusterCard key={i} cluster={c} idx={i} total={enriched.length} />
+                    ))}
+                  </div>
+                )}
+
+                {/* Moderate / standalone pairs (30–50%) */}
+                {standalone.length > 0 && (
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{
+                      fontSize: 11, color: 'var(--text3)', fontWeight: 600,
+                      letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 8,
+                    }}>
+                      Moderate Overlap (30–50%)
+                    </div>
+                    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                      {standalone.map((row, i) => (
+                        <div key={i} style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 10,
+                          padding: '10px 14px', fontSize: 12,
+                          borderBottom: i < standalone.length - 1 ? '1px solid var(--border)' : 'none',
+                        }}>
+                          <span style={{
+                            padding: '1px 7px', borderRadius: 4, fontWeight: 700,
+                            fontSize: 11, flexShrink: 0, marginTop: 2,
+                            background: 'rgba(245,158,11,0.12)', color: '#fbbf24',
+                          }}>{row.overlap_percentage}%</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ color: 'var(--text)', lineHeight: 1.4 }}>
+                              {row.fund_a} <span style={{ color: 'var(--text3)' }}>↔</span> {row.fund_b}
+                            </div>
+                            {row.observation && (
+                              <div style={{ color: 'var(--text2)', marginTop: 3, lineHeight: 1.5 }}>
+                                {row.observation}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ij.overlapping_funds
-                      .filter(row => row.overlap_percentage < 100)
-                      .map((row, i, arr) => (
-                        <tr key={i} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                          <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_a}</td>
-                          <td style={{ padding: '12px 12px', fontWeight: 600, maxWidth: 180, lineHeight: 1.3 }}>{row.fund_b}</td>
-                          <td style={{ padding: '12px 12px', whiteSpace: 'nowrap' }}>
-                            <span style={{
-                              padding: '2px 8px', borderRadius: 6,
-                              background: row.overlap_percentage > 60 ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
-                              color: row.overlap_percentage > 60 ? '#f87171' : '#fbbf24',
-                              fontWeight: 700, fontSize: 12,
-                            }}>
-                              {row.overlap_percentage}%
-                            </span>
-                          </td>
-                          <td style={{ padding: '12px 12px', fontSize: 11, color: 'var(--text2)' }}>
-                            {(row.common_holdings || []).slice(0, 3).join(', ') || '—'}
-                          </td>
-                          <td style={{ padding: '12px 12px', fontSize: 12, color: 'var(--text2)', maxWidth: 240, lineHeight: 1.5 }}>
-                            {row.observation}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
 
           {/* ── 4. Underperforming Funds ─────────────────────────────── */}
           <div className="sec-hd">

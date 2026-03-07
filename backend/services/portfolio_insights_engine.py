@@ -78,6 +78,70 @@ def _strip_fences(raw: str) -> str:
     return raw
 
 
+# ── Union-Find cluster builder ────────────────────────────────────────────────
+
+def _build_clusters_from_pairs(pairs: list, threshold: int = 50) -> list:
+    """
+    Python fallback: groups overlapping fund pairs (>= threshold%) into clusters
+    using Union-Find. Returns a list of overlap_cluster dicts matching the schema
+    Claude is asked to produce.
+    """
+    high = [p for p in pairs if p.get("overlap_percentage", 0) >= threshold]
+    if not high:
+        return []
+
+    parent: Dict[str, str] = {}
+
+    def find(x: str) -> str:
+        if x not in parent:
+            parent[x] = x
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]   # path compression
+            x = parent[x]
+        return x
+
+    def union(x: str, y: str) -> None:
+        px, py = find(x), find(y)
+        if px != py:
+            parent[px] = py
+
+    for p in high:
+        union(p["fund_a"], p["fund_b"])
+
+    from collections import defaultdict
+    groups: Dict[str, List[str]] = defaultdict(list)
+    all_funds = {f for p in high for f in (p["fund_a"], p["fund_b"])}
+    for f in all_funds:
+        groups[find(f)].append(f)
+
+    clusters = []
+    for fund_list in groups.values():
+        if len(fund_list) < 2:
+            continue
+        fund_set  = set(fund_list)
+        c_pairs   = [p for p in high if p["fund_a"] in fund_set and p["fund_b"] in fund_set]
+        pcts      = [p["overlap_percentage"] for p in c_pairs]
+        # Prefer index/passive funds; otherwise first alphabetically
+        suggested = next(
+            (f for f in sorted(fund_list)
+             if any(kw in f.lower() for kw in ("index", "nifty", "sensex", "etf", "passive"))),
+            sorted(fund_list)[0],
+        )
+        clusters.append({
+            "cluster_name": "Overlap Cluster",
+            "funds":         sorted(fund_list),
+            "overlap_range": {"min": min(pcts), "max": max(pcts)},
+            "suggested_fund": suggested,
+            "recommendation": (
+                "These funds invest in a nearly identical pool of stocks. "
+                "Holding multiple funds with this level of overlap adds cost without "
+                "improving diversification. Consider retaining only the suggested fund."
+            ),
+        })
+
+    return clusters
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # PART A — Portfolio Insights Engine
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -273,6 +337,15 @@ Your output must be valid JSON only. No markdown, no explanation outside the JSO
       "observation": ""
     }}
   ],
+  "overlap_clusters": [
+    {{
+      "cluster_name": "",
+      "funds": [],
+      "overlap_range": {{"min": 0, "max": 0}},
+      "suggested_fund": "",
+      "recommendation": ""
+    }}
+  ],
   "underperforming_funds": [
     {{
       "fund_name": "",
@@ -291,10 +364,11 @@ Your output must be valid JSON only. No markdown, no explanation outside the JSO
 
 Rules you MUST follow:
 1. overlapping_funds: Identify fund PAIRS from the holdings that share the same category or have likely top-stock overlap. Estimate overlap_percentage (0–100) based on category similarity and fund name keywords. Include only pairs with estimated overlap > 30%. Use EXACT fund names from the holdings. Flag overlap > 40% in observation. If no meaningful overlaps, return [].
-2. underperforming_funds: For each fund, assign the most appropriate benchmark (Nifty 50 TRI for large-cap, Nifty Midcap 150 for mid-cap, Nifty Smallcap 250 for small-cap, CRISIL Composite Bond for debt). Flag as underperforming if the fund's gain_pct is meaningfully below typical category returns. underperformance_1yr and underperformance_3yr are in percentage points (positive = underperforming by that many %). Use EXACT fund names. If no underperformers, return [].
-3. sector_concentration: Estimate sector weights across all funds based on their categories and ISINs. Include 5–8 sectors. breakdown values should sum to approximately 100. Flag sectors exceeding 30% in risk_flags.
-4. Write all observations in simple language for retail investors. Maximum 2 sentences per observation.
-5. Return ONLY the JSON object. No markdown fences, no extra text."""
+2. overlap_clusters: From the overlapping_funds pairs with overlap_percentage >= 50, group fund names into connected clusters using transitivity (if A↔B and B↔C both exceed 50%, then A/B/C form one cluster). Each cluster must have >= 2 funds. cluster_name: a short category label such as "Large & Mid Cap Group" or "Mid Cap Overlap". funds: exact fund names from the holdings list. overlap_range.min/max: min and max overlap_percentage among all pairs within this cluster. suggested_fund: ONE exact fund name from the cluster's funds list — prefer index/passive funds over active funds; otherwise the fund with the highest gain_pct from the holdings. recommendation: 2–3 plain-language sentences explaining why these funds overlap and which single fund to retain. If no pairs have overlap >= 50%, return [].
+3. underperforming_funds: For each fund, assign the most appropriate benchmark (Nifty 50 TRI for large-cap, Nifty Midcap 150 for mid-cap, Nifty Smallcap 250 for small-cap, CRISIL Composite Bond for debt). Flag as underperforming if the fund's gain_pct is meaningfully below typical category returns. underperformance_1yr and underperformance_3yr are in percentage points (positive = underperforming by that many %). Use EXACT fund names. If no underperformers, return [].
+4. sector_concentration: Estimate sector weights across all funds based on their categories and ISINs. Include 5–8 sectors. breakdown values should sum to approximately 100. Flag sectors exceeding 30% in risk_flags.
+5. Write all observations in simple language for retail investors. Maximum 2 sentences per observation.
+6. Return ONLY the JSON object. No markdown fences, no extra text."""
 
         import anthropic as _anthropic
         client = _anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
@@ -313,13 +387,21 @@ Rules you MUST follow:
         raw = _strip_fences(raw)
 
         try:
-            return json.loads(raw)
+            result = json.loads(raw)
         except json.JSONDecodeError as exc:
             logger.error(
                 "Part A JSON parse failure: %s\n--- raw (first 2000 chars) ---\n%s",
                 exc, raw[:2000],
             )
             raise
+
+        # Python fallback: build clusters if Claude didn't return them
+        if not result.get("overlap_clusters"):
+            result["overlap_clusters"] = _build_clusters_from_pairs(
+                result.get("overlapping_funds", [])
+            )
+
+        return result
 
     # ── Module 4: Portfolio Health Score ─────────────────────────────────────
 
@@ -421,6 +503,7 @@ Rules you MUST follow:
         insight_json: Dict[str, Any] = {
             "allocation_analysis":   allocation,
             "overlapping_funds":     ai_insights.get("overlapping_funds", []),
+            "overlap_clusters":      ai_insights.get("overlap_clusters", []),
             "underperforming_funds": ai_insights.get("underperforming_funds", []),
             "portfolio_risk":        concentration["portfolio_risk"],
             "sector_concentration":  ai_insights.get("sector_concentration", {

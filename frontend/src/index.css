@@ -801,6 +801,16 @@ textarea {
   box-shadow: var(--shadow);
 }
 
+/* ── MINIMALIST OVERLAP GRID ── */
+@media (max-width: 768px) {
+  .min-overlap-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .hide-mobile {
+    display: none !important;
+  }
+}
+
 .stat-accent-bar {
   position: absolute;
   top: 0;

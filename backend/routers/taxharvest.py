@@ -29,13 +29,33 @@ LTCG_RATE      = 0.125   # 12.5 % — post Budget 2024
 STCG_RATE      = 0.20    # 20 %
 
 
+# Simplified category names returned by _infer_category() in portfolio.py
+# These must also be treated as equity for the LTCG exemption.
+_SIMPLIFIED_EQUITY = {
+    "small cap", "mid cap", "large cap", "multi cap", "flexi cap",
+    "large & mid cap", "elss", "index", "value/contra", "focused",
+    "dividend yield",
+}
+
+
 def _is_equity(category: str) -> bool:
-    """Return True when the fund category qualifies for LTCG equity exemption."""
+    """Return True when the fund category qualifies for LTCG equity exemption.
+
+    Handles both full SEBI category names (e.g. 'Equity - Small Cap') and the
+    simplified labels produced by _infer_category() (e.g. 'Small Cap', 'ELSS').
+    """
     cat = (category or "").strip()
     if cat in EQUITY_CATEGORIES:
         return True
     cl = cat.lower()
-    return cl.startswith("equity") or cl in ("index fund", "etf", "fof")
+    if cl.startswith("equity") or cl in ("index fund", "etf", "fof"):
+        return True
+    # Simplified names from _infer_category
+    if cl in _SIMPLIFIED_EQUITY:
+        return True
+    if cl.startswith("sectoral"):   # "Sectoral - Technology", "Sectoral - Banking", etc.
+        return True
+    return False
 
 
 def get_current_fy() -> str:
@@ -285,10 +305,22 @@ def get_harvest_recommendations(
         gain     = h.current_value - h.invested_value
         gain_pct = (gain / h.invested_value * 100) if h.invested_value else 0
         equity   = _is_equity(h.category)
-        gain_type = "LTCG" if equity else "DEBT"
+
+        # Bug #3 fix: use purchase_date to distinguish LTCG vs STCG
+        if equity:
+            if h.purchase_date:
+                from datetime import date as _date
+                purchase = h.purchase_date.date() if hasattr(h.purchase_date, "date") else h.purchase_date
+                holding_days = (_date.today() - purchase).days
+                gain_type = "LTCG" if holding_days >= 365 else "STCG"
+            else:
+                gain_type = "LTCG"  # no date data — assume LTCG (conservative)
+        else:
+            gain_type = "DEBT"
 
         member_data[mid]["total_gain"] += gain
-        if equity:
+        # Bug #2 fix: only add positive equity gains (losses must NOT reduce exemption budget)
+        if equity and gain > 0:
             member_data[mid]["ltcg_gain"] += gain
 
         member_data[mid]["holdings"].append({
@@ -311,25 +343,32 @@ def get_harvest_recommendations(
 
     results = []
     for mid, data in member_data.items():
-        ltcg      = data["ltcg_gain"]
-        remaining = max(LTCG_EXEMPTION - ltcg, 0)
-        data["exemption_used"]      = min(ltcg, LTCG_EXEMPTION)
-        data["exemption_remaining"] = remaining
+        ltcg = data["ltcg_gain"]
+        data["exemption_used"]      = round(min(ltcg, LTCG_EXEMPTION), 2)
+        data["exemption_remaining"] = round(max(LTCG_EXEMPTION - ltcg, 0), 2)
         data["tax_saved_estimate"]  = round(min(ltcg, LTCG_EXEMPTION) * LTCG_RATE, 2)
 
-        for h in sorted(data["holdings"], key=lambda x: x["gain"], reverse=True):
-            if h["gain"] > 0 and h["gain"] <= remaining and h["gain_type"] == "LTCG":
+        # Bug #1 fix: harvest budget starts at the full exemption limit.
+        # Sort ascending so smallest-gain funds are packed in first,
+        # maximising the number of funds harvested within the ₹1.25 L window.
+        budget_left = LTCG_EXEMPTION
+        for h in sorted(data["holdings"], key=lambda x: x["gain"]):
+            if budget_left <= 0:
+                break
+            if h["gain"] > 0 and h["gain_type"] == "LTCG":
+                suggested = min(h["gain"], budget_left)
                 data["recommended_harvest"].append({
                     "fund_name":       h["fund_name"],
                     "gain":            h["gain"],
+                    "suggested_harvest": round(suggested, 2),
                     "units_to_redeem": h["units"],
                     "action":          "Redeem & Reinvest (Tax Harvest)",
                     "reason": (
-                        f"LTCG of ₹{h['gain']:,.0f} fits within "
-                        f"remaining ₹{remaining:,.0f} exemption"
+                        f"Harvest ₹{suggested:,.0f} of ₹{h['gain']:,.0f} LTCG "
+                        f"within ₹{budget_left:,.0f} remaining exemption budget"
                     ),
                 })
-                remaining -= h["gain"]
+                budget_left -= suggested
         results.append(data)
 
     return {
