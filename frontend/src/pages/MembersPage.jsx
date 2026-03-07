@@ -63,7 +63,8 @@ export default function MembersPage() {
   function validate() {
     const errs = {}
     if (!form.name.trim()) errs.name = 'Full name is required.'
-    if (form.mobile && !validateMobile(form.mobile)) errs.mobile = 'Enter a valid 10-digit Indian mobile number.'
+    if (!form.mobile) errs.mobile = 'Mobile number is required.'
+    else if (!validateMobile(form.mobile)) errs.mobile = 'Enter a valid 10-digit Indian mobile number.'
     if (form.pan && !validatePAN(form.pan)) errs.pan = 'PAN format: ABCDE1234F'
     return errs
   }
@@ -222,13 +223,15 @@ export default function MembersPage() {
                 </button>
 
                 {/* Remove (small, subtle) */}
-                <button
-                  className="btn btn-ghost btn-sm"
-                  style={{ width: '100%', marginTop: 8, fontSize: 11, color: 'var(--text3)' }}
-                  onClick={e => { e.stopPropagation(); removeMember(m.id, m.name) }}
-                >
-                  Remove
-                </button>
+                {m.relation !== 'Self' && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    style={{ width: '100%', marginTop: 8, fontSize: 11, color: 'var(--text3)' }}
+                    onClick={e => { e.stopPropagation(); removeMember(m.id, m.name) }}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             )
           })}
@@ -264,8 +267,7 @@ export default function MembersPage() {
 
           <div className="form-group">
             <label>
-              Mobile Number{' '}
-              <span style={{ color: 'var(--text3)', fontWeight: 400, fontSize: 11 }}>(optional)</span>
+              Mobile Number <span style={{ color: '#ef4444', fontSize: 11 }}>*</span>
             </label>
             <div className="input-wrap">
               <span className="input-icon">📱</span>

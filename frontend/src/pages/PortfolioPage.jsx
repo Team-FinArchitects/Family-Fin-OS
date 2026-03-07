@@ -10,19 +10,19 @@ import Modal from '../components/Modal'
 
 export default function PortfolioPage() {
   const { showToast, selectedMember } = useApp()
-  const [members,    setMembers]    = useState([])
-  const [holdings,   setHoldings]   = useState([])
-  const [aiLoading,  setAiLoading]  = useState(false)
-  const [aiText,     setAiText]     = useState('')
-  const [dragging,   setDragging]   = useState(false)
+  const [members, setMembers] = useState([])
+  const [holdings, setHoldings] = useState([])
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiText, setAiText] = useState('')
+  const [dragging, setDragging] = useState(false)
   const [casLoading, setCasLoading] = useState(false)
-  const [addModal,   setAddModal]   = useState(false)
-  const [pwdModal,   setPwdModal]   = useState(false)
+  const [addModal, setAddModal] = useState(false)
+  const [pwdModal, setPwdModal] = useState(false)
   const [dupWarning, setDupWarning] = useState(null)  // { count, member } | null
-  const [pdfPwd,     setPdfPwd]     = useState('')
-  const [pendingFile,setPendingFile]= useState(null)
+  const [pdfPwd, setPdfPwd] = useState('')
+  const [pendingFile, setPendingFile] = useState(null)
   const [pendingMid, setPendingMid] = useState(null)
-  const [uploadMid,  setUploadMid]  = useState('')     // which member CAS is for
+  const [uploadMid, setUploadMid] = useState('')     // which member CAS is for
   const [showGenerateBtn, setShowGenerateBtn] = useState(false) // toggle insight btn
 
   const [form, setForm] = useState({
@@ -48,7 +48,7 @@ export default function PortfolioPage() {
     const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
     portfolioApi.list(mid)
       .then(r => setHoldings(r.data))
-      .catch(() => {})
+      .catch(() => { })
     portfolioApi.getLatestInsight(mid)
       .then(r => setAiText(r.data.content || ''))   // always clear when null
       .catch(() => setAiText(''))
@@ -57,14 +57,14 @@ export default function PortfolioPage() {
 
   function reloadHoldings() {
     const mid = selectedMember === 'all' ? null : parseInt(selectedMember)
-    portfolioApi.list(mid).then(r => setHoldings(r.data)).catch(() => {})
+    portfolioApi.list(mid).then(r => setHoldings(r.data)).catch(() => { })
   }
 
   // ── Computed portfolio stats ─────────────────────────────────────────────────
   const totalInvested = holdings.reduce((s, h) => s + h.invested_value, 0)
-  const totalCurrent  = holdings.reduce((s, h) => s + h.current_value,  0)
-  const totalGain     = totalCurrent - totalInvested
-  const avgXirr       = holdings.length
+  const totalCurrent = holdings.reduce((s, h) => s + h.current_value, 0)
+  const totalGain = totalCurrent - totalInvested
+  const avgXirr = holdings.length
     ? holdings.reduce((s, h) => s + h.xirr_approx, 0) / holdings.length
     : 0
 
@@ -75,8 +75,8 @@ export default function PortfolioPage() {
   // ── CAS upload ───────────────────────────────────────────────────────────────
   async function handleCASFile(file, password = null, forMid = null) {
     if (!file) return
-    const mid = forMid || (uploadMid ? parseInt(uploadMid) : members[0]?.id)
-    if (!mid) { showToast('Select a member first.', 'error'); return }
+    const mid = forMid || parseInt(selectedMember) || members[0]?.id
+    if (!mid || isNaN(mid)) { showToast('Select a member first.', 'error'); return }
 
     const fd = new FormData()
     fd.append('file', file)
@@ -91,7 +91,7 @@ export default function PortfolioPage() {
       setPwdModal(false); setPdfPwd(''); setPendingFile(null); setPendingMid(null)
 
       const newCount = data.folios_inserted ?? 0
-      const updCount = data.folios_updated  ?? 0
+      const updCount = data.folios_updated ?? 0
 
       if (newCount === 0 && updCount > 0) {
         // Entire upload was a duplicate — show persistent banner + long toast
@@ -133,7 +133,7 @@ export default function PortfolioPage() {
       showToast('Please select a specific member to generate insights.', 'warning')
       return
     }
-    
+
     setAiLoading(true)
     setAiText('')
     try {
@@ -159,14 +159,14 @@ export default function PortfolioPage() {
     e.preventDefault()
     try {
       await portfolioApi.add({
-        member_id:      parseInt(form.member_id),
-        fund_name:      form.fund_name,
-        category:       form.category,
-        folio_number:   form.folio_number,
-        units:          parseFloat(form.units)          || 0,
-        nav:            parseFloat(form.nav)            || 0,
+        member_id: parseInt(form.member_id),
+        fund_name: form.fund_name,
+        category: form.category,
+        folio_number: form.folio_number,
+        units: parseFloat(form.units) || 0,
+        nav: parseFloat(form.nav) || 0,
         invested_value: parseFloat(form.invested_value) || 0,
-        current_value:  parseFloat(form.current_value)  || 0,
+        current_value: parseFloat(form.current_value) || 0,
       })
       setAddModal(false)
       reloadHoldings()
@@ -226,83 +226,86 @@ export default function PortfolioPage() {
       </div>
 
       {/* ── CAS Upload / Download ─────────────────────────────────────── */}
-      <div className="grid-2" style={{ marginBottom: 16 }}>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="card-hd">
-            <div className="card-title">Upload CAS</div>
-          </div>
-          <div className="form-group" style={{ marginBottom: 12 }}>
-            <label style={{ fontSize: 12 }}>Upload for member</label>
-            <select className="form-select" value={uploadMid}
-              onChange={e => setUploadMid(e.target.value)}>
-              {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </div>
-          <div
-            className={`upload-zone ${dragging ? 'dragging' : ''}`}
-            style={{ margin: 0 }}
-            onClick={() => fileRef.current?.click()}
-            onDragOver={e => { e.preventDefault(); setDragging(true) }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={e => { e.preventDefault(); setDragging(false); handleCASFile(e.dataTransfer.files[0]) }}
-          >
-            {casLoading
-              ? <><div className="uz-icon">⏳</div><div className="uz-title">Analysing CAS…</div></>
-              : <>
+      {selectedMember !== 'all' && (
+        <div className="grid-2" style={{ marginBottom: 16 }}>
+          <div className="card" style={{ margin: 0 }}>
+            <div className="card-hd">
+              <div className="card-title">Upload CAS</div>
+            </div>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 12 }}>Upload for member</label>
+              <select className="form-select" value={selectedMember} disabled>
+                {members
+                  .filter(m => String(m.id) === String(selectedMember))
+                  .map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+            <div
+              className={`upload-zone ${dragging ? 'dragging' : ''}`}
+              style={{ margin: 0 }}
+              onClick={() => fileRef.current?.click()}
+              onDragOver={e => { e.preventDefault(); setDragging(true) }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={e => { e.preventDefault(); setDragging(false); handleCASFile(e.dataTransfer.files[0]) }}
+            >
+              {casLoading
+                ? <><div className="uz-icon">⏳</div><div className="uz-title">Analysing CAS…</div></>
+                : <>
                   <div className="uz-icon">📂</div>
                   <div className="uz-title">Upload CAS (PDF / CSV)</div>
                   <div className="uz-sub">
                     Drag & drop or click to browse<br />CAMS · KFintech · MFCentral
                   </div>
                 </>
-            }
-            <input ref={fileRef} type="file" accept=".pdf,.csv,.txt"
-              style={{ display: 'none' }}
-              onChange={e => handleCASFile(e.target.files[0])} />
-          </div>
-
-          {dupWarning && (
-            <div style={{
-              marginTop: 12,
-              padding: '10px 14px',
-              background: 'rgba(217, 119, 6, 0.12)',
-              border: '1px solid rgba(217, 119, 6, 0.45)',
-              borderRadius: 8,
-              color: '#f59e0b',
-              fontSize: 12,
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 8,
-            }}>
-              <span style={{ fontSize: 15, lineHeight: 1.4 }}>⚠️</span>
-              <span>
-                <strong>Duplicate CAS detected</strong> — {dupWarning.count} existing{' '}
-                {dupWarning.count === 1 ? 'folio' : 'folios'} refreshed for{' '}
-                <strong>{dupWarning.member}</strong>. No new holdings were added.
-              </span>
+              }
+              <input ref={fileRef} type="file" accept=".pdf,.csv,.txt"
+                style={{ display: 'none' }}
+                onChange={e => handleCASFile(e.target.files[0])} />
             </div>
-          )}
-        </div>
 
-        <div className="card" style={{ margin: 0 }}>
-          <div className="card-hd"><div className="card-title">Download CAS</div></div>
-          <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>
-            Download your Consolidated Account Statement from official portals.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[
-              ['📥 CAMS CAS Portal',   'https://www.camsonline.com/Investors/Statements/ConsolidatedAccountStatement'],
-              ['📥 MFCentral Portal',  'https://mfcentral.com'],
-              ['📥 KFintech Portal',   'https://www.kfintech.com'],
-            ].map(([label, url]) => (
-              <a key={url} href={url} target="_blank" rel="noreferrer"
-                className="btn btn-ghost" style={{ justifyContent: 'center' }}>
-                {label}
-              </a>
-            ))}
+            {dupWarning && (
+              <div style={{
+                marginTop: 12,
+                padding: '10px 14px',
+                background: 'rgba(217, 119, 6, 0.12)',
+                border: '1px solid rgba(217, 119, 6, 0.45)',
+                borderRadius: 8,
+                color: '#f59e0b',
+                fontSize: 12,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+              }}>
+                <span style={{ fontSize: 15, lineHeight: 1.4 }}>⚠️</span>
+                <span>
+                  <strong>Duplicate CAS detected</strong> — {dupWarning.count} existing{' '}
+                  {dupWarning.count === 1 ? 'folio' : 'folios'} refreshed for{' '}
+                  <strong>{dupWarning.member}</strong>. No new holdings were added.
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="card" style={{ margin: 0 }}>
+            <div className="card-hd"><div className="card-title">Download CAS</div></div>
+            <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>
+              Download your Consolidated Account Statement from official portals.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[
+                ['📥 CAMS CAS Portal', 'https://www.camsonline.com/Investors/Statements/ConsolidatedAccountStatement'],
+                ['📥 MFCentral Portal', 'https://mfcentral.com'],
+                ['📥 KFintech Portal', 'https://www.kfintech.com'],
+              ].map(([label, url]) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer"
+                  className="btn btn-ghost" style={{ justifyContent: 'center' }}>
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ── AI Analysis Banner ────────────────────────────────────────── */}
       {(aiLoading || aiText || showGenerateBtn) && (
@@ -394,11 +397,10 @@ export default function PortfolioPage() {
                       </span>
                     </td>
                     <td>
-                      <span className={`tag ${
-                        h.xirr_approx >= 12 ? 'tag-green'
-                          : h.xirr_approx >= 6 ? 'tag-gold'
+                      <span className={`tag ${h.xirr_approx >= 12 ? 'tag-green'
+                        : h.xirr_approx >= 6 ? 'tag-gold'
                           : 'tag-red'
-                      }`}>
+                        }`}>
                         {h.xirr_approx.toFixed(1)}%
                       </span>
                     </td>
@@ -454,13 +456,13 @@ export default function PortfolioPage() {
             </select>
           </div>
           {[
-            ['Fund Name',          'fund_name',      'text',   'e.g. Parag Parikh Flexi Cap Fund (Direct)'],
-            ['Category',           'category',       'text',   'e.g. Flexi Cap'],
-            ['Folio Number',       'folio_number',   'text',   'e.g. 12345678'],
-            ['Units',              'units',          'number', '0.000'],
-            ['NAV (₹)',            'nav',            'number', '0.00'],
+            ['Fund Name', 'fund_name', 'text', 'e.g. Parag Parikh Flexi Cap Fund (Direct)'],
+            ['Category', 'category', 'text', 'e.g. Flexi Cap'],
+            ['Folio Number', 'folio_number', 'text', 'e.g. 12345678'],
+            ['Units', 'units', 'number', '0.000'],
+            ['NAV (₹)', 'nav', 'number', '0.00'],
             ['Invested Value (₹)', 'invested_value', 'number', '0'],
-            ['Current Value (₹)',  'current_value',  'number', '0'],
+            ['Current Value (₹)', 'current_value', 'number', '0'],
           ].map(([label, key, type, ph]) => (
             <div className="form-group" key={key}>
               <label>{label}</label>
