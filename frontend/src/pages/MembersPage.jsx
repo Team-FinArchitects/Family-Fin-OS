@@ -22,8 +22,8 @@ function fmt(v) {
   if (v === undefined || v === null) return '₹--'
   const abs = Math.abs(v)
   if (abs >= 10_000_000) return `₹${(v / 10_000_000).toFixed(1)} Cr`
-  if (abs >= 100_000)    return `₹${(v / 100_000).toFixed(1)} L`
-  if (abs >= 1_000)      return `₹${(v / 1_000).toFixed(1)} K`
+  if (abs >= 100_000) return `₹${(v / 100_000).toFixed(1)} L`
+  if (abs >= 1_000) return `₹${(v / 1_000).toFixed(1)} K`
   return `₹${v.toFixed(0)}`
 }
 
@@ -142,12 +142,6 @@ export default function MembersPage() {
           >
             + Add Member
           </button>
-          <button
-            className="btn btn-blue btn-sm"
-            onClick={() => inviteRef.current?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            👤 Invite by Mobile
-          </button>
         </div>
       </div>
 
@@ -161,8 +155,8 @@ export default function MembersPage() {
         <div className="grid-3">
           {members.map((m, i) => {
             const extraTags = EXTRA_TAGS[i % EXTRA_TAGS.length] || []
-            const folioCls  = FOLIO_TAG_CLS[i % FOLIO_TAG_CLS.length]
-            const nw        = netWorths[m.id]
+            const folioCls = FOLIO_TAG_CLS[i % FOLIO_TAG_CLS.length]
+            const nw = netWorths[m.id]
 
             return (
               <div
@@ -241,32 +235,6 @@ export default function MembersPage() {
         </div>
       )}
 
-      {/* ── Dashed Invite Card ───────────────────────────────────────── */}
-      <div
-        ref={inviteRef}
-        className="card"
-        style={{ borderStyle: 'dashed', textAlign: 'center', padding: 28, marginTop: 4 }}
-      >
-        <div style={{ fontSize: 28, marginBottom: 8, opacity: 0.4 }}>👥</div>
-        <div style={{ fontSize: 13.5, fontWeight: 500, marginBottom: 4 }}>Invite a Family Member</div>
-        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 14 }}>
-          They'll receive an OTP on their mobile to join your family group.
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 360, margin: '0 auto' }}>
-          <div className="phone-input-wrap" style={{ flex: 1, marginBottom: 0 }}>
-            <span className="phone-prefix">🇮🇳 +91</span>
-            <input
-              className="phone-input"
-              type="tel"
-              placeholder="Enter mobile number"
-              value={inviteMobile}
-              onChange={e => setInviteMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              onKeyDown={e => e.key === 'Enter' && handleSendInvite()}
-            />
-          </div>
-          <button className="btn btn-blue" onClick={handleSendInvite}>Send Invite</button>
-        </div>
-      </div>
 
       {/* ── Add Member Modal ─────────────────────────────────────────── */}
       <Modal open={modal} onClose={() => setModal(false)} title="Add Family Member">

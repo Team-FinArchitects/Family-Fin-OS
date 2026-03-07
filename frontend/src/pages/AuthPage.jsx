@@ -250,7 +250,7 @@ export default function AuthPage() {
           <h1 className="auth-hero-title">
             Wealth Management,<br />beautifully simplified.
           </h1>
-          <p className="auth-hero-desc">
+          <p className="auth-hero-desc" style={{ color: 'white' }}>
             All your family's finances in one place.
           </p>
         </div>
@@ -296,16 +296,7 @@ export default function AuthPage() {
               </div>
 
               <button className="btn-premium" type="submit" disabled={loading || phone.length < 10}>
-                {loading ? 'Checking…' : 'Continue →'}
-              </button>
-
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ marginTop: '16px', border: 'none' }}
-                onClick={() => showToast('Email login coming soon', 'info')}
-              >
-                📧 &nbsp;Email / PAN Login
+                {loading ? 'Checking…' : 'Send OTP'}
               </button>
             </form>
           )}

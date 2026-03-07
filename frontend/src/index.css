@@ -509,6 +509,14 @@ textarea {
   font-weight: 700;
   background: linear-gradient(135deg, #e8f0fe, var(--teal-lt));
   -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.light .sb-logo-text {
+  background: linear-gradient(135deg, var(--teal), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -1618,11 +1626,6 @@ tbody tr:hover td {
 .toast.error {
   border-color: rgba(220, 38, 38, 0.5);
   color: var(--red-lt);
-}
-
-.toast.warning {
-  border-color: rgba(217, 119, 6, 0.5);
-  color: #f59e0b;
 }
 
 /* ── MEMBER CARD ── */
