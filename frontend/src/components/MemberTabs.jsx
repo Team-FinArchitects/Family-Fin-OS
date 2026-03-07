@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 
-export default function MemberTabs({ members = [], onSelect }) {
+export default function MemberTabs({ members = [], onSelect, hideAll = false }) {
   const { selectedMember, setSelectedMember } = useApp()
   const navigate = useNavigate()
 
-  // Prepend 'All Members' synthetic entry
-  const tabs = [
+  // Prepend 'All Members' synthetic entry if not hidden
+  const tabs = hideAll ? [...members] : [
     { id: 'all', name: 'All Members', initials: 'ALL', color: 'var(--accent)' },
     ...members,
   ]

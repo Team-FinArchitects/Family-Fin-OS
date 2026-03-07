@@ -8,13 +8,13 @@ import MV from '../components/MV'
 
 export default function TaxHarvestPage() {
   const { fy, showToast, selectedMember } = useApp()
-  const [members,  setMembers]  = useState([])
-  const [plan,     setPlan]     = useState(null)
-  const [loading,  setLoading]  = useState(false)
+  const [members, setMembers] = useState([])
+  const [plan, setPlan] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [generated, setGenerated] = useState(false)
 
   useEffect(() => {
-    membersApi.list().then(r => setMembers(r.data)).catch(() => {})
+    membersApi.list().then(r => setMembers(r.data)).catch(() => { })
   }, [])
 
   // Clear plan whenever member or FY changes
@@ -46,7 +46,7 @@ export default function TaxHarvestPage() {
   return (
     <div className="page">
       {/* ── Member selector tabs ──────────────────────────────────────── */}
-      <MemberTabs members={members} />
+      <MemberTabs members={members} hideAll />
       <MemberBanner members={members} />
 
       {/* ── AI Agent prompt card ──────────────────────────────────────── */}
@@ -87,9 +87,9 @@ export default function TaxHarvestPage() {
             >
               {loading
                 ? <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
-                    Generating…
-                  </span>
+                  <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
+                  Generating…
+                </span>
                 : '🌾 Generate Harvest Plan'}
             </button>
 
@@ -164,22 +164,22 @@ function HarvestPlanView({ plan, fy, showToast }) {
           {
             icon: '💰', label: 'Total Equity LTCG',
             value: fmtLakh(summary.total_equity_gain),
-            sub: 'Equity funds gain',        color: 'var(--gold)',
+            sub: 'Equity funds gain', color: 'var(--gold)',
           },
           {
             icon: '📊', label: 'Exemption Remaining',
             value: fmtLakh(summary.exemption_remaining),
-            sub: 'of ₹1.25 L limit',         color: 'var(--green)',
+            sub: 'of ₹1.25 L limit', color: 'var(--green)',
           },
           {
             icon: '✅', label: 'Est. Tax Saved',
             value: fmtLakh(summary.tax_saved_estimate),
-            sub: 'At 12.5 % LTCG rate',      color: 'var(--accent)',
+            sub: 'At 12.5 % LTCG rate', color: 'var(--accent)',
           },
           {
             icon: '🎯', label: 'Funds to Harvest',
             value: String(summary.funds_recommended),
-            sub: 'Recommended only',          color: 'var(--blue, #2563eb)',
+            sub: 'Recommended only', color: 'var(--blue, #2563eb)',
           },
         ].map((c, i) => (
           <div className="stat-card" key={i}>
